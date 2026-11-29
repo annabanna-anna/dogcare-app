@@ -112,7 +112,7 @@ export function Wordmark({
 
 /**
  * Icon + wordmark, proportioned exactly as in Figma: the wordmark's cap
- * height starts 12/124 down the tile and the gap is 22/124 of the tile.
+ * height starts 12/124 down the tile and the gap is 33/124 of the tile.
  * `size` is the tile edge in px.
  */
 export function LogoLockup({
@@ -126,7 +126,7 @@ export function LogoLockup({
 }) {
   const u = size / 124
   return (
-    <span className={`inline-flex items-start ${className ?? ''}`} style={{ gap: 22 * u }}>
+    <span className={`inline-flex items-start ${className ?? ''}`} style={{ gap: 33 * u }}>
       <LogoMark size={size} />
       <span className="shrink-0 flex" style={{ marginTop: 12 * u }}>
         <Wordmark height={WORD_H * u} tone={tone} />

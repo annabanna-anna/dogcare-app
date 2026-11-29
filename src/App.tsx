@@ -18,6 +18,8 @@ import TaskPreviewPage from './pages/TaskPreviewPage'
 import CalendarPage from './pages/CalendarPage'
 import SyncSettingsPage from './pages/SyncSettingsPage'
 import AboutPage from './pages/AboutPage'
+import AboutPageD from './pages/AboutPageD'
+import AboutPageE from './pages/AboutPageE'
 import PrivacyPage from './pages/PrivacyPage'
 import SplashScreen from './components/SplashScreen'
 import BottomNav from './components/BottomNav'
@@ -27,7 +29,7 @@ import BottomNav from './components/BottomNav'
  *  OAuth verification review reads them, and a reviewer who lands on a login
  *  wall has nothing to review. `/about` is a legacy alias for `/` (heypup.app
  *  now hosts the marketing page at the root, with the product on web.heypup.app). */
-const PUBLIC_PATHS = isAppHost ? ['/privacy'] : ['/', '/about', '/privacy']
+const PUBLIC_PATHS = isAppHost ? ['/privacy'] : ['/', '/about', '/about-d', '/about-e', '/privacy']
 
 export default function App() {
   // The router has to sit above the auth gate now, so the public routes can
@@ -143,6 +145,11 @@ function AppRoutes() {
       <Routes>
         <Route path="/" element={homeElement} />
         <Route path="/privacy" element={<PrivacyPage />} />
+        {/* Alternate hero directions D and E, for comparing against "/" before
+            picking one. Not redirected for signed-in visitors, so it can be
+            previewed without a private window. */}
+        <Route path="/about-d" element={<AboutPageD />} />
+        <Route path="/about-e" element={<AboutPageE />} />
       </Routes>
     )
   }

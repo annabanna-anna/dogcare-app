@@ -20,7 +20,7 @@ import LastOutPrompt from '../../components/LastOutPrompt'
 import PhoneFrame from '../../components/PhoneFrame'
 import DogIcon from '../../components/icons/DogIcon'
 import PawPrintFilled from '../../components/icons/PawPrintFilled'
-import { LogoLockup, LogoMark, Wordmark } from '../../components/Logo'
+import { LogoLockup, LogoMark } from '../../components/Logo'
 import { AddButton, Chips, TextField } from '../../components/DogSetupWizard'
 import { TASK_TYPE_STYLE } from '../../components/taskTypeStyle'
 import type { TaskType } from '../../types'
@@ -467,9 +467,9 @@ export function PrinciplesPage() {
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           {[
-            ['Lockup', 'Icon + wordmark. Public site header and footer. On dark backgrounds “Hey” turns white; “Pup” stays coral.', '<LogoLockup size={36} />'],
+            ['Lockup', 'Icon + wordmark. App splash screen, public site header and footer. On dark backgrounds “Hey” turns white; “Pup” stays coral.', '<LogoLockup size={36} />'],
             ['Icon', 'The raised paw saying “hey”. App icon, favicon, design-system sidebar. Always on its coral tile.', '<LogoMark size={40} />'],
-            ['Wordmark', 'Outlined lettering, no font needed. Splash screen. Never retype “HeyPup” in a font to fake it.', '<Wordmark height={48} />'],
+            ['Wordmark', 'Outlined lettering, no font needed. For tight spots where the icon is already nearby. Never retype “HeyPup” in a font to fake it.', '<Wordmark height={48} />'],
           ].map(([t, d, c]) => (
             <div key={t} className="rounded-[16px] bg-card p-5">
               <p className="font-dm font-bold text-[16px] text-text-primary">{t}</p>
@@ -487,7 +487,7 @@ export function PrinciplesPage() {
       <Section title="Brand moment">
         <div className="rounded-[22px] bg-cream border border-border-light flex flex-col items-center py-10 gap-4">
           <DotLottieReact src="/splash.lottie" loop autoplay style={{ width: 200, height: 200 }} />
-          <Wordmark height={48} />
+          <LogoLockup size={56} />
           <p className="font-dm font-bold text-[14px] text-coral uppercase tracking-widest">fetching your day…</p>
         </div>
         <p className="font-dm text-[14px] text-text-muted mt-3">

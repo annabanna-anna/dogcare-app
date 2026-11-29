@@ -25,7 +25,7 @@ export default function PublicPageShell({ children }: Props) {
             aria-label="HeyPup home"
             className="flex rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral"
           >
-            <LogoLockup size={36} />
+            <LogoLockup size={28} />
           </Link>
           <nav className="flex items-center gap-5" aria-label="Site">
             <Link

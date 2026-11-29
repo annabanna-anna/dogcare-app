@@ -1,5 +1,5 @@
 import { DotLottieReact } from '@lottiefiles/dotlottie-react'
-import { Wordmark } from './Logo'
+import { LogoLockup } from './Logo'
 
 interface Props {
   fading: boolean
@@ -28,7 +28,7 @@ export default function SplashScreen({ fading }: Props) {
       />
 
       <div className="flex flex-col items-center gap-4">
-        <Wordmark height={48} />
+        <LogoLockup size={56} />
         <p className="font-dm font-bold text-[14px] text-coral uppercase tracking-widest">
           fetching your day…
         </p>

@@ -12,6 +12,9 @@ import {
   CheckCircle2,
   Pill,
   PawPrint,
+  Search,
+  FileText,
+  AlertTriangle,
 } from 'lucide-react'
 import PublicPageShell from '../components/PublicPageShell'
 import PhoneFrame from '../components/PhoneFrame'
@@ -233,14 +236,23 @@ function HeroTodayScreen({
 // while the dog photos underneath stay put — the photos are the fixed
 // backdrop, the labels are what's "arriving." Positions are percentages of
 // the 434.646×407.125 Figma frame so the whole thing scales as one block.
-const DOG_PHOTO_LABELS = [
+// A label with a "\n" in its text breaks exactly there (two lines, at any
+// width) and sizes to its content; one without sets a % width and wraps.
+const DOG_PHOTO_LABELS: {
+  id: string
+  photo: { src: string; left: number; top: number; size: number }
+  label: { left: number; top: number; width?: number }
+  Icon: React.ComponentType<{ size?: string | number; className?: string }>
+  bg: string
+  text: string
+}[] = [
   {
     id: 'merline',
     photo: { src: '/how-it-works/step1-merline.png', left: 27.15, top: 5.9, size: 27.61 },
-    label: { left: 46.71, top: 0, width: 35.58 },
+    label: { left: 46.71, top: 0 },
     Icon: Pill,
     bg: 'bg-blue-task',
-    text: 'One tablet with evening meal',
+    text: 'One tablet with\nevening meal',
   },
   {
     id: 'nino',
@@ -253,10 +265,10 @@ const DOG_PHOTO_LABELS = [
   {
     id: 'george',
     photo: { src: '/how-it-works/step1-george.png', left: 17.74, top: 64.11, size: 27.61 },
-    label: { left: -7, top: 53, width: 35.58 },
+    label: { left: -7, top: 53 },
     Icon: DogBowlIcon,
     bg: 'bg-coral',
-    text: 'Allergic to chicken & dairy',
+    text: 'Allergic to\nchicken & dairy',
   },
 ]
 
@@ -298,7 +310,7 @@ function AddDogPhotoCollage() {
           style={{
             left: `${label.left}%`,
             top: `${label.top}%`,
-            width: `${label.width}%`,
+            width: label.width != null ? `${label.width}%` : 'max-content',
             transform: 'scale(1.25)',
             transformOrigin: 'top left',
           }}
@@ -310,7 +322,7 @@ function AddDogPhotoCollage() {
             <span className={`inline-flex items-center justify-center rounded-full size-7 shrink-0 ${bg}`}>
               <Icon size={14} className="text-white" />
             </span>
-            <span className="font-dm font-bold text-[12px] tracking-wide text-text-primary leading-tight">
+            <span className="font-dm font-bold text-[12px] tracking-wide text-text-primary leading-tight whitespace-pre-line">
               {text}
             </span>
           </div>
@@ -579,7 +591,7 @@ function TasksGenerateCollage() {
 const SWIPE_DELAY_MS = 1300
 const SWIPE_DURATION_MS = 600
 const SWIPE_SETTLE_MS = SWIPE_DELAY_MS + SWIPE_DURATION_MS
-const PAW_BURST_CONFIGS = [
+export const PAW_BURST_CONFIGS = [
   { tx: '-20px', ty: '-16px', rot: '-25deg', delay: 0 },
   { tx: '18px', ty: '-18px', rot: '20deg', delay: 70 },
   { tx: '-16px', ty: '18px', rot: '15deg', delay: 140 },
@@ -934,6 +946,167 @@ const FAQS = [
   },
 ]
 
+/** "Without" half of the comparison: the pile a sitter digs through today —
+ *  chat bubbles, a search, a long PDF, a sticky note, a question still
+ *  waiting on the owner. Scattered and tilted on purpose; positions are in
+ *  % so the pile holds together from phone width up. */
+function MessCollage() {
+  return (
+    <div className="relative h-[440px] sm:h-[520px] bg-card overflow-hidden" aria-hidden="true">
+      <p className="absolute left-[6%] top-[6%] max-w-[60%] sm:max-w-[46%] rotate-[4deg] rounded-[16px] rounded-bl-[4px] bg-white px-3.5 py-2.5 font-dm text-[14px] text-text-secondary leading-snug">
+        she eats around 7? or 7:30 on weekends, sometimes 8 lol
+      </p>
+
+      <div className="absolute right-[6%] top-[24%] sm:top-[8%] rotate-[-5deg] flex items-center gap-2 rounded-full bg-white px-3.5 py-2.5">
+        <Search size={16} className="text-text-muted shrink-0" />
+        <span className="font-dm font-bold text-[14px] text-text-secondary whitespace-nowrap">
+          breakfast · 23 results
+        </span>
+      </div>
+
+      <div className="absolute left-[8%] sm:left-[44%] top-[40%] sm:top-[28%] rotate-[6deg] flex items-center gap-2.5 rounded-[12px] bg-white px-3.5 py-3">
+        <FileText size={20} className="text-text-muted shrink-0" />
+        <span>
+          <span className="block font-dm font-bold text-[14px] text-text-primary whitespace-nowrap">
+            Marjorie_care_FINAL_v3.pdf
+          </span>
+          <span className="block font-dm text-[12px] text-text-muted">Page 1 of 14</span>
+        </span>
+      </div>
+
+      {/* Sticky note — the one off-palette prop, kept to a pale yellow so it
+          reads as paper, not as a new accent color. */}
+      <p className="absolute left-[6%] top-[60%] sm:top-[42%] w-[168px] rotate-[-8deg] bg-amber-100 p-5 font-outfit font-semibold text-[20px] text-text-primary leading-tight">
+        breakfast 7??
+        <br />
+        ask about chicken!!
+      </p>
+
+      <div className="absolute right-[5%] top-[64%] sm:top-[56%] max-w-[52%] sm:max-w-[42%] rotate-[3deg] flex flex-col items-end gap-1.5">
+        <p className="rounded-[16px] rounded-br-[4px] bg-text-secondary px-3.5 py-2.5 font-dm text-[14px] text-white leading-snug">
+          Sorry, one more question — is she allergic to anything?
+        </p>
+        <span className="font-dm text-[12px] text-text-muted">Delivered · no reply yet</span>
+      </div>
+
+      <span className="absolute right-[6%] top-[3%] sm:right-auto sm:top-auto sm:left-[10%] sm:bottom-[5%] rotate-[-4deg] rounded-full bg-coral px-3 py-1.5 font-dm font-bold text-[14px] text-white">
+        12 unread
+      </span>
+    </div>
+  )
+}
+
+/** "With" half: the same answers, already on one dog card. Uses the
+ *  task-type colors so meal/meds read the way they do in the app. */
+function DogCardMock() {
+  const rows = [
+    { Icon: TASK_TYPE_STYLE.meal.icon, bg: TASK_TYPE_STYLE.meal.bg, label: 'Breakfast', value: '7:00 AM' },
+    { Icon: TASK_TYPE_STYLE.medication.icon, bg: TASK_TYPE_STYLE.medication.bg, label: 'Allergy pill', value: 'With dinner' },
+  ]
+  return (
+    <div className="w-full max-w-[360px] rounded-[16px] bg-white p-4 flex flex-col gap-3 text-left">
+      {/* Photo is round inside the round avatar (Shape Match Rule) */}
+      <div className="flex items-center gap-3">
+        <span className="size-12 rounded-full bg-card overflow-hidden shrink-0">
+          <img src="/how-it-works/step2-marjorie-2.png" alt="" className="size-full object-cover" />
+        </span>
+        <span>
+          <span className="block font-outfit font-bold text-[18px] text-text-primary leading-tight">
+            Marjorie
+          </span>
+          <span className="block font-dm text-[14px] text-text-muted">Staying Fri – Mon</span>
+        </span>
+      </div>
+
+      <div className="flex items-center gap-2 rounded-[12px] bg-coral-soft px-3.5 py-2.5">
+        <AlertTriangle size={16} className="text-coral-deep shrink-0" />
+        <span className="font-dm font-bold text-[14px] text-text-primary">Allergic to chicken</span>
+      </div>
+
+      {rows.map(({ Icon, bg, label, value }) => (
+        <div key={label} className="flex items-center gap-3">
+          <span className={`size-8 rounded-full ${bg} flex items-center justify-center shrink-0`}>
+            <Icon size={16} className="text-white" />
+          </span>
+          <span className="font-dm font-bold text-[14px] text-text-primary">{label}</span>
+          <span className="font-dm text-[14px] text-text-secondary ml-auto">{value}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** The mess-vs-one-card visual (Figma pattern D), shared by the standalone
+ *  Without/With section and the combined problem section. */
+function WithoutWithVisual({ className = '' }: { className?: string }) {
+  return (
+    <div className={`relative grid lg:grid-cols-2 rounded-[32px] overflow-hidden ${className}`}>
+      <MessCollage />
+      <div className="h-[440px] sm:h-[520px] bg-cobalt flex flex-col items-center justify-center gap-5 px-6">
+        <DogCardMock />
+        <p className="font-dm font-bold text-[18px] text-white text-center">
+          Everything about Marjorie, on one card.
+        </p>
+      </div>
+      <span
+        aria-hidden="true"
+        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 size-16 sm:size-[72px] rounded-full bg-white flex items-center justify-center font-outfit font-bold text-[24px] text-cobalt"
+      >
+        vs
+      </span>
+    </div>
+  )
+}
+
+function WithoutWithCaptions({ className = '', onColor = false }: { className?: string; onColor?: boolean }) {
+  const body = onColor ? 'text-white/90' : 'text-text-secondary'
+  const strong = onColor ? 'text-white' : 'text-text-primary'
+  return (
+    <div className={`grid gap-6 lg:grid-cols-2 ${className}`}>
+      <p className={`font-dm text-[18px] ${body} leading-relaxed max-w-[46ch]`}>
+        <span className={`font-bold ${strong}`}>Without HeyPup,</span> you’re scrolling
+        chat history and a long PDF to find what time their meal was. Does she have an
+        allergy? You might even need to ask the owner again.
+      </p>
+      <p className={`font-dm text-[18px] ${body} leading-relaxed max-w-[46ch]`}>
+        <span className={`font-bold ${strong}`}>With HeyPup,</span> meal times,
+        allergies, and meds live on each dog’s profile and turn into reminders on their own.
+        The answer is one tap away, not one text away.
+      </p>
+    </div>
+  )
+}
+
+/** "The problem" and "Without vs. with" as one beat: the problem in words,
+ *  then the same problem as a picture, on the coral band. */
+function CombinedProblemSection() {
+  return (
+    <section className="border-t border-border-faint bg-coral">
+      <div className="mx-auto max-w-[1100px] px-6 py-20">
+        <div className="max-w-[760px] mx-auto text-center">
+          <p className="font-dm font-bold text-[12px] uppercase tracking-wide text-white/80">
+            The problem
+          </p>
+          <h2
+            className="font-outfit font-bold text-white text-[clamp(2rem,5vw,3.25rem)] leading-[1.1] tracking-[-0.02em] mt-3"
+            style={{ textWrap: 'balance' }}
+          >
+            Every dog runs on its own clock, and yours doesn't stop for it.
+          </h2>
+          <p className="font-dm text-[18px] text-white/90 leading-relaxed mt-6 max-w-[60ch] mx-auto">
+            One wants breakfast at seven. Another needs a thyroid pill at noon,{' '}
+            <em className="not-italic font-bold text-white">exactly</em> at noon. Multiply that by
+            three dogs, and the answers end up scattered across chat threads, a 14‑page PDF, and a
+            sticky note that fell off the fridge.
+          </p>
+        </div>
+        <WithoutWithVisual className="mt-14" />
+        <WithoutWithCaptions className="mt-8" onColor />
+      </div>
+    </section>
+  )
+}
+
 function FaqItem({ q, a }: { q: string; a: string }) {
   const [open, setOpen] = useState(false)
   return (
@@ -963,7 +1136,14 @@ function FaqItem({ q, a }: { q: string; a: string }) {
   )
 }
 
-export default function AboutPage() {
+/** Options for the alternate hero directions (/about-d, /about-e), so they
+ *  share every section below the hero: `hero` swaps out the top section;
+ *  `combinedProblem` merges "The problem" and "Without vs. with" into one
+ *  coral section. */
+export default function AboutPage({
+  hero,
+  combinedProblem = false,
+}: { hero?: React.ReactNode; combinedProblem?: boolean } = {}) {
   const [tasks, setTasks] = useState<Task[]>(demoTasks)
 
   useEffect(() => {
@@ -987,6 +1167,7 @@ export default function AboutPage() {
   return (
     <PublicPageShell>
       {/* ── Hero ───────────────────────────────────────────────────────── */}
+      {hero ?? (
       <section className="mx-auto max-w-[1100px] px-6 pt-14 pb-20 sm:pt-24 sm:pb-28 grid gap-14 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:items-center">
         <div>
           {/* Escalating headcount building overwhelm before the resolution —
@@ -1052,7 +1233,12 @@ export default function AboutPage() {
           </p>
         </div>
       </section>
+      )}
 
+      {combinedProblem ? (
+        <CombinedProblemSection />
+      ) : (
+        <>
       {/* ── Problem statement ─────────────────────────────────────────────
           The "why this exists" beat, between the hero's demo and the
           product walkthrough — a plain, centered editorial block for
@@ -1077,6 +1263,29 @@ export default function AboutPage() {
           </p>
         </div>
       </section>
+
+      {/* ── Without / with HeyPup ─────────────────────────────────────────
+          The before/after beat right after the problem (Figma pattern D):
+          a scattered pile of chat, PDF and sticky note against one calm dog
+          card. Both halves share a height so the "vs" badge sits on the seam
+          whether they're side by side or stacked. */}
+      <section className="border-t border-border-faint">
+        <div className="mx-auto max-w-[1100px] px-6 py-20">
+          <div className="max-w-[640px]">
+            <p className="font-dm font-bold text-[12px] uppercase tracking-wide text-coral">
+              Without vs. with HeyPup
+            </p>
+            <h2 className="font-outfit font-bold text-cobalt text-[clamp(2.25rem,5.5vw,3.5rem)] leading-tight tracking-[-0.02em] mt-2">
+              All of this, or just this.
+            </h2>
+          </div>
+
+          <WithoutWithVisual className="mt-14" />
+          <WithoutWithCaptions className="mt-8" />
+        </div>
+      </section>
+        </>
+      )}
 
       {/* ── How it works ──────────────────────────────────────────────────
           Four steps, each with its own floating-card visual pulled from the
