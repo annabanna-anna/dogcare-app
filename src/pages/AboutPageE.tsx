@@ -443,7 +443,7 @@ function StayHero() {
     <section className="mx-auto max-w-[1180px] px-6 pt-12 pb-20 sm:pt-20 sm:pb-24 grid gap-12 lg:grid-cols-[1fr_560px] lg:gap-14 lg:items-center">
       <div>
         <p className="rise-in font-dm font-bold text-[14px] uppercase tracking-[0.08em] text-coral">
-          For dog sitters &amp; boarders
+          Task-tracking web app for dog sitters
         </p>
         <h1
           className="rise-in font-outfit font-bold text-cobalt leading-[0.98] tracking-[-0.03em] text-[clamp(2.5rem,5.2vw,4.5rem)] mt-4 [&>span]:whitespace-nowrap"
@@ -484,5 +484,5 @@ function StayHero() {
 }
 
 export default function AboutPageE() {
-  return <AboutPage hero={<StayHero />} combinedProblem />;
+  return <AboutPage hero={<StayHero />} combinedProblem scatterCta horizontalSteps />;
 }

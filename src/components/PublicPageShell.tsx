@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { APP_URL } from '../lib/host'
 import { CONTACT_EMAIL } from '../lib/siteConfig'
@@ -15,10 +15,50 @@ interface Props {
  * frame `#root` imposes on the app — see the `:has()` rule in index.css.
  * Without it a landing page would render inside a narrow column on desktop.
  */
+/**
+ * True while the header should be tucked away: the visitor is scrolling
+ * down past the header's own height. Any upward scroll (or being back near
+ * the top) brings it back. A few px of jitter is ignored so trackpad
+ * wobble doesn't make it flicker.
+ */
+function useHideOnScrollDown(offset = 64, jitter = 6) {
+  const [hidden, setHidden] = useState(false)
+
+  useEffect(() => {
+    let lastY = window.scrollY
+    let frame = 0
+    function onScroll() {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const y = window.scrollY
+        if (y <= offset) setHidden(false)
+        else if (y - lastY > jitter) setHidden(true)
+        else if (lastY - y > jitter) setHidden(false)
+        else return // too small to count; keep the old reference point
+        lastY = y
+      })
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      cancelAnimationFrame(frame)
+    }
+  }, [offset, jitter])
+
+  return hidden
+}
+
 export default function PublicPageShell({ children }: Props) {
+  const headerHidden = useHideOnScrollDown()
   return (
     <div data-public-page className="min-h-svh bg-cream flex flex-col">
-      <header className="sticky top-0 z-20 bg-cream/90 backdrop-blur-sm border-b border-border-faint">
+      {/* Slides away on scroll down, back on scroll up. focus-within keeps it
+          on screen while a keyboard user is tabbing through its links. */}
+      <header
+        className={`sticky top-0 z-20 bg-cream/90 backdrop-blur-sm border-b border-border-faint transition-transform duration-300 ease-out motion-reduce:transition-none focus-within:translate-y-0 ${
+          headerHidden ? '-translate-y-full' : 'translate-y-0'
+        }`}
+      >
         <div className="mx-auto max-w-[1100px] px-6 h-16 flex items-center justify-between gap-4">
           <Link
             to="/"

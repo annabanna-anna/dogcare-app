@@ -29,7 +29,7 @@ import BottomNav from './components/BottomNav'
  *  OAuth verification review reads them, and a reviewer who lands on a login
  *  wall has nothing to review. `/about` is a legacy alias for `/` (heypup.app
  *  now hosts the marketing page at the root, with the product on web.heypup.app). */
-const PUBLIC_PATHS = isAppHost ? ['/privacy'] : ['/', '/about', '/about-d', '/about-e', '/privacy']
+const PUBLIC_PATHS = isAppHost ? ['/privacy'] : ['/', '/about', '/about-old', '/about-d', '/about-e', '/privacy']
 
 export default function App() {
   // The router has to sit above the auth gate now, so the public routes can
@@ -139,15 +139,16 @@ function AppRoutes() {
     } else if (isAuthed) {
       homeElement = <Navigate to="/today" replace />
     } else {
-      homeElement = <AboutPage />
+      homeElement = <AboutPageE />
     }
     return (
       <Routes>
         <Route path="/" element={homeElement} />
         <Route path="/privacy" element={<PrivacyPage />} />
-        {/* Alternate hero directions D and E, for comparing against "/" before
-            picking one. Not redirected for signed-in visitors, so it can be
-            previewed without a private window. */}
+        {/* "/" now shows direction E. The previous page and direction D stay
+            reachable for comparison. Not redirected for signed-in visitors,
+            so they can be previewed without a private window. */}
+        <Route path="/about-old" element={<AboutPage />} />
         <Route path="/about-d" element={<AboutPageD />} />
         <Route path="/about-e" element={<AboutPageE />} />
       </Routes>

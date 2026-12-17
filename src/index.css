@@ -280,3 +280,14 @@ body {
   .e-pop, .e-slide-up, .e-press, .e-drop, .e-slap { animation: none; }
   .e-tap { display: none; }
 }
+
+/* Seamless vertical loop for the "without HeyPup" scenes: content is
+   rendered twice and slides up exactly one copy. Duration via --loop-dur. */
+@keyframes loop-up {
+  from { transform: translateY(0); }
+  to { transform: translateY(-50%); }
+}
+.loop-up { animation: loop-up var(--loop-dur, 12s) linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .loop-up { animation: none; }
+}

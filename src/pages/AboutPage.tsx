@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { APP_URL } from '../lib/host'
 import {
@@ -15,8 +15,10 @@ import {
   Search,
   FileText,
   AlertTriangle,
+  ShieldAlert,
 } from 'lucide-react'
 import PublicPageShell from '../components/PublicPageShell'
+import ProblemLoops from '../components/ProblemLoops'
 import PhoneFrame from '../components/PhoneFrame'
 import TaskCard from '../components/TaskCard'
 import Button from '../components/Button'
@@ -30,11 +32,17 @@ import { formatTodayHeading } from '../utils/dateUtils'
  *  viewport — used to trigger the step visuals' entrance animations only
  *  once a visitor has actually scrolled to where the whole card is on
  *  screen, not the moment its top edge first peeks into view. */
+/** Set by the horizontal How it works cards: when present, a step visual
+ *  starts when its card is highlighted instead of when it scrolls into view. */
+const StepActiveContext = createContext<boolean | null>(null)
+
 function useInView<T extends HTMLElement>(threshold = 0.95) {
   const ref = useRef<T | null>(null)
   const [inView, setInView] = useState(false)
+  const forced = useContext(StepActiveContext)
 
   useEffect(() => {
+    if (forced !== null) return
     const el = ref.current
     if (!el) return
     const observer = new IntersectionObserver(
@@ -48,9 +56,9 @@ function useInView<T extends HTMLElement>(threshold = 0.95) {
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [threshold])
+  }, [threshold, forced])
 
-  return [ref, inView] as const
+  return [ref, forced ?? inView] as const
 }
 
 // Keeps the iPhone 15 Plus / 14 Pro Max aspect ratio (402×874), scaled down
@@ -1077,8 +1085,8 @@ function WithoutWithCaptions({ className = '', onColor = false }: { className?: 
   )
 }
 
-/** "The problem" and "Without vs. with" as one beat: the problem in words,
- *  then the same problem as a picture, on the coral band. */
+/** "The problem" as one beat on the coral band: the problem in words, then
+ *  three looping "without HeyPup" scenes of hunting for one answer. */
 function CombinedProblemSection() {
   return (
     <section className="border-t border-border-faint bg-coral">
@@ -1096,12 +1104,149 @@ function CombinedProblemSection() {
           <p className="font-dm text-[18px] text-white/90 leading-relaxed mt-6 max-w-[60ch] mx-auto">
             One wants breakfast at seven. Another needs a thyroid pill at noon,{' '}
             <em className="not-italic font-bold text-white">exactly</em> at noon. Multiply that by
-            three dogs, and the answers end up scattered across chat threads, a 14‑page PDF, and a
-            sticky note that fell off the fridge.
+            three dogs, and the answers are buried in chat threads and a 14‑page PDF, or still in
+            the owner's head.
           </p>
         </div>
-        <WithoutWithVisual className="mt-14" />
-        <WithoutWithCaptions className="mt-8" onColor />
+        <p className="font-dm font-bold text-[16px] text-white text-center mt-14">
+          Without HeyPup, finding one answer looks like this:
+        </p>
+        <ProblemLoops className="mt-8" />
+      </div>
+    </section>
+  )
+}
+
+// ── Scatter-to-center closing CTA ─────────────────────────────────────────
+// Placeholder dog circles start scattered across (and partly off) the
+// screen, then gather into a ring around the copy as the visitor scrolls.
+// Each circle moves along its own angle from the center, outer → inner, so
+// none ever crosses the copy on its way in.
+
+/** Deterministic 0–1 "random", so the scatter is identical on every visit. */
+function seeded(n: number) {
+  const x = Math.sin(n * 9301 + 49297) * 233280
+  return x - Math.floor(x)
+}
+
+// Solid tints only: circles spill out over the white section above, where
+// see-through whites would vanish.
+const SCATTER_TINTS = ['bg-[#5b74e8]', 'bg-coral', 'bg-cobalt-soft', 'bg-coral-soft', 'bg-[#8fa2f2]']
+const SCATTER_COUNT = 28
+const SCATTER_DOGS = Array.from({ length: SCATTER_COUNT }, (_, i) => {
+  const angle = (i / SCATTER_COUNT) * Math.PI * 2 + (seeded(i) - 0.5) * 0.35
+  return {
+    cos: Math.cos(angle),
+    sin: Math.sin(angle),
+    // Start: 0.9–1.6 × half the viewport, so many begin partly off-screen
+    // and the gathering travels a long way.
+    from: 0.9 + seeded(i + 40) * 0.7,
+    // End: every third circle sits on a wider outer ring. The ring bulges
+    // out at the diagonals (|sin 2θ|) so it clears the copy block's corners,
+    // not just its sides — a plain ellipse cuts into the headline there.
+    to: (i % 3 === 0 ? 1.32 : 1) * (1 + 0.24 * Math.abs(Math.sin(2 * angle))),
+    size: 56 + Math.round(seeded(i + 80) * 32) * 2, // even px, 56–120
+    tint: SCATTER_TINTS[i % SCATTER_TINTS.length],
+    spin: Math.round((seeded(i + 120) - 0.5) * 40),
+  }
+})
+
+function ScatterCtaSection() {
+  const sectionRef = useRef<HTMLElement | null>(null)
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const [reduced] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
+
+  // Scroll progress through the tall section → --p (0 scattered, 1 gathered),
+  // written straight to the stage's style so React doesn't re-render per frame.
+  useEffect(() => {
+    const section = sectionRef.current
+    const stage = stageRef.current
+    if (!section || !stage) return
+    if (reduced) {
+      stage.style.setProperty('--p', '1')
+      return
+    }
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const rect = section.getBoundingClientRect()
+      const travel = section.offsetHeight - window.innerHeight
+      const raw = Math.min(1, Math.max(0, -rect.top / travel))
+      const eased = 1 - Math.pow(1 - raw, 3)
+      stage.style.setProperty('--p', eased.toFixed(4))
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      if (frame) cancelAnimationFrame(frame)
+    }
+  }, [reduced])
+
+  return (
+    // Tall section + sticky stage: the extra height is the scroll distance
+    // the gathering plays over. Reduced motion skips it and shows the end.
+    // overflow-x-clip (not hidden) trims sideways spill without becoming a
+    // scroll container, so the sticky stage still works and circles can
+    // spill up over the section above before they gather.
+    <section ref={sectionRef} className={`relative bg-cobalt overflow-x-clip ${reduced ? '' : 'h-[240vh]'}`}>
+      <div
+        ref={stageRef}
+        className="sticky top-0 h-[100svh] min-h-[600px] flex items-center justify-center"
+        style={
+          {
+            '--p': 0,
+            // Ring radii: clear of the copy block at every width.
+            '--rx': 'min(400px, 46vw)',
+            '--ry': 'min(240px, 34vh)',
+          } as React.CSSProperties
+        }
+      >
+        {SCATTER_DOGS.map((d, i) => (
+          <span
+            key={i}
+            aria-hidden="true"
+            className={`absolute left-1/2 top-1/2 rounded-full pointer-events-none will-change-transform ${d.tint}`}
+            style={{
+              width: `min(${d.size}px, ${(d.size * 0.16).toFixed(1)}vw)`,
+              height: `min(${d.size}px, ${(d.size * 0.16).toFixed(1)}vw)`,
+              transform: [
+                'translate(-50%, -50%)',
+                `translate(calc(var(--p) * ${(d.cos * d.to).toFixed(3)} * var(--rx) + (1 - var(--p)) * ${(d.cos * d.from).toFixed(3)} * 50vw),`,
+                `calc(var(--p) * ${(d.sin * d.to).toFixed(3)} * var(--ry) + (1 - var(--p)) * ${(d.sin * d.from).toFixed(3)} * 50vh))`,
+                `rotate(calc((1 - var(--p)) * ${d.spin}deg))`,
+                // Slightly smaller while far away, full size once gathered.
+                'scale(calc(0.7 + var(--p) * 0.3))',
+              ].join(' '),
+            }}
+          />
+        ))}
+
+        <div className="relative z-10 px-6 text-center max-w-[280px] sm:max-w-[640px]">
+          <h2
+            className="font-outfit font-bold text-white text-[clamp(2.25rem,6vw,4rem)] leading-[1.05] tracking-[-0.02em]"
+            style={{ textWrap: 'balance' }}
+          >
+            Zero missed meals. Zero missed meds.
+          </h2>
+          <p className="font-dm text-[18px] text-white/90 leading-relaxed mt-5">
+            Free to use while HeyPup is finding its feet. Bring your own dogs.
+          </p>
+          <a
+            href={APP_URL}
+            className="inline-flex items-center gap-2 rounded-full bg-coral px-7 py-4 font-dm font-bold text-[16px] text-white mt-8 hover:bg-coral-deep transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            Open HeyPup
+            <ArrowRight size={18} />
+          </a>
+        </div>
       </div>
     </section>
   )
@@ -1139,11 +1284,392 @@ function FaqItem({ q, a }: { q: string; a: string }) {
 /** Options for the alternate hero directions (/about-d, /about-e), so they
  *  share every section below the hero: `hero` swaps out the top section;
  *  `combinedProblem` merges "The problem" and "Without vs. with" into one
- *  coral section. */
+ *  coral section; `scatterCta` swaps the closing CTA for the scroll-driven
+ *  one where scattered dog circles gather around the copy. */
+// ── Card-sized step visuals (horizontal How it works) ─────────────────────
+// Concept-level portrait visuals for steps 1 and 3, borrowing the real
+// app's look but trimmed to the one idea each step is about. Both are fluid
+// width so FitVisual only has to scale them for height.
+
+const DOG_NOTES = [
+  {
+    name: 'Merline',
+    breed: 'Golden Retriever',
+    photo: '/how-it-works/step1-merline.png',
+    note: 'Allergic to chicken',
+    Icon: ShieldAlert,
+    bg: 'bg-coral',
+  },
+  {
+    name: 'George',
+    breed: 'West Highland Terrier',
+    photo: '/how-it-works/step1-george.png',
+    note: 'Not friendly with big dogs',
+    Icon: AlertTriangle,
+    bg: 'bg-text-primary',
+  },
+  {
+    name: 'Nino',
+    breed: 'Pomeranian Mix',
+    photo: '/how-it-works/step1-nino-2.png',
+    note: 'Thyroid pill at noon',
+    Icon: Pill,
+    bg: 'bg-purple-task',
+  },
+]
+const DOG_NOTES_STAGGER_MS = 350
+
+/** Step 1: three dogs, each with the one note you can't forget. */
+function AddDogProfileCard() {
+  const [ref, inView] = useInView<HTMLDivElement>()
+  return (
+    <div ref={ref} className="flex flex-col gap-4">
+      {DOG_NOTES.map(({ name, breed, photo, note, Icon, bg }, i) => (
+        <div
+          key={name}
+          className={`pop-in-target ${inView ? 'pop-in' : ''} ${i === 1 ? 'pl-8' : 'pr-8'}`}
+          style={{ animationDelay: `${i * DOG_NOTES_STAGGER_MS}ms` }}
+        >
+          {/* Concentric corners: 26 = photo 12 + padding 14. */}
+          <div className="bg-white border border-border-light rounded-[26px] p-3.5 flex gap-4 items-center">
+            <img src={photo} alt="" className="size-16 rounded-[12px] object-cover shrink-0" />
+            <div className="min-w-0">
+              <p className="font-outfit font-semibold text-[18px] text-text-primary leading-tight">{name}</p>
+              <p className="font-dm text-[12px] leading-tight text-text-secondary">{breed}</p>
+              <div className="inline-flex items-center gap-1.5 mt-2">
+                <span className={`size-5 rounded-full flex items-center justify-center shrink-0 ${bg}`}>
+                  <Icon size={12} className="text-white" />
+                </span>
+                <span className="font-dm font-bold text-[14px] text-text-primary leading-tight">{note}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const PAIR = {
+  merline: '/how-it-works/step1-merline.png',
+  george: '/how-it-works/step1-george.png',
+}
+const PAIR_TASKS: {
+  time: string
+  title: string
+  type: 'meal' | 'medication' | 'walk'
+  only?: 'Merline'
+}[] = [
+  { time: '7:00 AM', title: 'Breakfast', type: 'meal' },
+  { time: '12:00 PM', title: 'Thyroid pill', type: 'medication', only: 'Merline' },
+  { time: '5:00 PM', title: 'Walk', type: 'walk' },
+  { time: '6:00 PM', title: 'Dinner', type: 'meal' },
+]
+const PAIR_ROW_STAGGER_MS = 220
+
+/** Step 3: one stay, two dogs. Shared tasks carry both faces; the pill
+ *  is Merline's alone. */
+function TasksByDogCard() {
+  const [ref, inView] = useInView<HTMLDivElement>()
+  return (
+    <div ref={ref} className="rounded-[20px] bg-white border border-border-faint p-5">
+      <div className="flex items-center gap-3">
+        <div className="flex -space-x-3">
+          <img src={PAIR.merline} alt="" className="size-10 rounded-full object-cover border-2 border-white" />
+          <img src={PAIR.george} alt="" className="size-10 rounded-full object-cover border-2 border-white" />
+        </div>
+        <div>
+          <p className="font-outfit font-bold text-[18px] text-text-primary leading-tight">Merline & George</p>
+          <p className="font-dm text-[12px] text-text-secondary">Aug 20 – 25</p>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2 mt-5">
+        {PAIR_TASKS.map((t, i) => {
+          const { icon: Icon, bg } = TASK_TYPE_STYLE[t.type]
+          return (
+            <div
+              key={t.title}
+              className={`pop-in-target ${inView ? 'pop-in' : ''}`}
+              style={{ animationDelay: `${i * PAIR_ROW_STAGGER_MS}ms` }}
+            >
+              <div
+                className={`flex items-center gap-3 rounded-[14px] px-3 py-3 ${
+                  t.only ? 'bg-[#f3e8ff]' : 'bg-[#f7f7f5]'
+                }`}
+              >
+                <span className={`size-8 rounded-full flex items-center justify-center shrink-0 ${bg}`}>
+                  <Icon size={16} className="text-white" />
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className="font-dm font-bold text-[16px] text-text-primary leading-tight">{t.title}</p>
+                  <p className="font-dm text-[12px] text-text-secondary mt-0.5">
+                    {t.time}
+                    {t.only && <span className="font-bold text-purple-task"> · {t.only} only</span>}
+                  </p>
+                </div>
+                {t.only ? (
+                  <img src={PAIR.merline} alt="" className="size-8 rounded-full object-cover shrink-0" />
+                ) : (
+                  <div className="flex -space-x-2 shrink-0">
+                    <img src={PAIR.merline} alt="" className="size-8 rounded-full object-cover border-2 border-[#f7f7f5]" />
+                    <img src={PAIR.george} alt="" className="size-8 rounded-full object-cover border-2 border-[#f7f7f5]" />
+                  </div>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/** The steps as the horizontal cards show them: steps 1 and 3 swap in the
+ *  card-sized visuals above; the rest reuse the original collages. */
+const H_STEPS = ALT_STEPS.map((s, i) =>
+  i === 0
+    ? { ...s, Visual: AddDogProfileCard, fluid: true }
+    : i === 2
+      ? { ...s, Visual: TasksByDogCard, fluid: true }
+      : { ...s, fluid: false },
+)
+
+// ── How it works, horizontal cards (Figma 475:1929) ───────────────────────
+// Letters-style: on desktop the section pins while you scroll and the
+// vertical scroll drives the card track sideways. The active card turns
+// cobalt and lifts; the rest stay white. Under the track, a dog walks along a
+// dotted leash line, leaving a paw print at each step. On phones (and with
+// reduced motion) it's a plain swipeable row with scroll-snap instead.
+
+const H_CARD_WIDTH = 420
+const H_CARD_GAP = 24
+const H_STEPS_TOTAL = ALT_STEPS.length
+
+function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const onChange = () => setMatches(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [query])
+  return matches
+}
+
+/** Lays a step visual out at its natural 400px width, then scales it down
+ *  to fit the card's panel, so every collage is shown whole (which also
+ *  keeps its "almost fully on screen" entrance trigger reachable). */
+function FitVisual({ children, fluid = false }: { children: React.ReactNode; fluid?: boolean }) {
+  const boxRef = useRef<HTMLDivElement>(null)
+  const innerRef = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+
+  useEffect(() => {
+    const box = boxRef.current
+    const inner = innerRef.current
+    if (!box || !inner) return
+    const fit = () => {
+      const s = Math.min(
+        // A fluid visual already takes the panel's width; only height can overflow.
+        fluid ? 1 : (box.clientWidth - 48) / inner.offsetWidth,
+        (box.clientHeight - 48) / inner.offsetHeight,
+        1,
+      )
+      setScale(s > 0 ? s : 1)
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(box)
+    ro.observe(inner)
+    return () => ro.disconnect()
+  }, [fluid])
+
+  return (
+    <div ref={boxRef} className="relative flex-1 min-h-0 overflow-hidden flex items-center justify-center">
+      <div ref={innerRef} className={fluid ? 'w-full max-w-[400px] px-4 sm:px-6' : 'w-[400px] shrink-0'} style={{ transform: `scale(${scale})` }}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function StepCard({ i, active }: { i: number; active: boolean }) {
+  const step = H_STEPS[i]
+  // The visual waits for its card to be highlighted, then stays shown.
+  // Each new highlight remounts it so the animation plays again.
+  const [played, setPlayed] = useState(active)
+  const [playKey, setPlayKey] = useState(0)
+  useEffect(() => {
+    if (!active) return
+    setPlayed(true)
+    setPlayKey((k) => k + 1)
+  }, [active])
+  return (
+    <div
+      className={`shrink-0 flex flex-col rounded-[28px] overflow-hidden transition-[background-color,transform,border-color] duration-500 ease-out ${
+        active
+          ? 'bg-cobalt border-2 border-cobalt lg:-translate-y-3 lg:scale-[1.03]'
+          : 'bg-white border-2 border-border-faint'
+      }`}
+      style={{ width: `min(${H_CARD_WIDTH}px, 84vw)`, height: 'var(--hcard-h)' }}
+      aria-current={active ? 'step' : undefined}
+    >
+      <div className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
+        <div className="flex items-center gap-4">
+          <p
+            className={`font-outfit font-bold text-[28px] sm:text-[32px] leading-[1.05] tracking-[-0.02em] transition-colors duration-500 ${
+              active ? 'text-white' : 'text-text-primary'
+            }`}
+          >
+            {i + 1}. {step.title}
+          </p>
+        </div>
+        <p
+          className={`font-dm text-[16px] leading-relaxed mt-3 transition-colors duration-500 ${
+            active ? 'text-white/90' : 'text-text-secondary'
+          }`}
+          style={{ textWrap: 'pretty' }}
+        >
+          {step.body}
+        </p>
+      </div>
+      <div
+        className={`flex-1 min-h-0 flex flex-col mx-3 mb-3 rounded-[20px] transition-colors duration-500 ${
+          active ? 'bg-white' : 'bg-card'
+        }`}
+      >
+        <StepActiveContext.Provider value={played}>
+          <FitVisual key={playKey} fluid={step.fluid}>
+            <step.Visual />
+          </FitVisual>
+        </StepActiveContext.Provider>
+      </div>
+    </div>
+  )
+}
+
+function HowItWorksCards() {
+  const pinned = useMediaQuery('(min-width: 1024px) and (prefers-reduced-motion: no-preference)')
+  const sectionRef = useRef<HTMLDivElement>(null)
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const trackRef = useRef<HTMLDivElement>(null)
+  const [progress, setProgress] = useState(0)
+
+  const active = Math.round(progress * (H_STEPS_TOTAL - 1))
+
+  // Pinned: vertical scroll through the tall section → track translateX.
+  useEffect(() => {
+    if (!pinned) return
+    let raf = 0
+    const update = () => {
+      raf = 0
+      const section = sectionRef.current
+      const viewport = viewportRef.current
+      const track = trackRef.current
+      if (!section || !viewport || !track) return
+      const range = section.offsetHeight - window.innerHeight
+      const p = range > 0 ? Math.min(Math.max(-section.getBoundingClientRect().top / range, 0), 1) : 0
+      // Keep sliding until the last card sits in the middle of the screen,
+      // not just until it touches the right edge.
+      const last = track.lastElementChild as HTMLElement | null
+      const maxShift = last
+        ? Math.max(last.offsetLeft + last.offsetWidth / 2 - viewport.clientWidth / 2, 0)
+        : 0
+      track.style.transform = `translate3d(${-p * maxShift}px,0,0)`
+      setProgress(p)
+    }
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update)
+    }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      if (trackRef.current) trackRef.current.style.transform = ''
+    }
+  }, [pinned])
+
+  // Swipe row: native horizontal scroll → progress.
+  useEffect(() => {
+    if (pinned) return
+    const viewport = viewportRef.current
+    if (!viewport) return
+    const onScroll = () => {
+      const max = viewport.scrollWidth - viewport.clientWidth
+      setProgress(max > 0 ? viewport.scrollLeft / max : 0)
+    }
+    onScroll()
+    viewport.addEventListener('scroll', onScroll, { passive: true })
+    return () => viewport.removeEventListener('scroll', onScroll)
+  }, [pinned])
+
+  return (
+    <section id="how-it-works" className="relative border-t border-border-faint">
+      {/* The heading scrolls past normally; only the cards pin, so they get
+          the whole screen height to themselves. */}
+      <div className={`mx-auto w-full max-w-[1180px] px-6 ${pinned ? 'pt-24 pb-4' : 'pt-20'}`}>
+        <p className="font-dm font-bold text-[12px] uppercase tracking-wide text-coral">How it works</p>
+        <h2 className="max-w-[640px] font-outfit font-bold text-cobalt text-[clamp(2rem,3.6vw,2.75rem)] leading-tight tracking-[-0.02em] mt-2">
+          Set it up once. Then just check things off.
+        </h2>
+      </div>
+
+      <div
+        ref={sectionRef}
+        style={{
+          // Pinned: one extra screen of scroll per ~card, so each step gets a beat.
+          height: pinned ? `${100 + (H_STEPS_TOTAL - 1) * 45}vh` : undefined,
+          ['--hcard-h' as string]: pinned ? 'min(760px, calc(100svh - 144px))' : '600px',
+        }}
+      >
+        <div className={pinned ? 'sticky top-0 h-[100svh] pt-16 flex flex-col justify-center overflow-hidden' : 'pb-20'}>
+          <div
+            ref={viewportRef}
+            className={
+              pinned
+                ? 'w-full'
+                : 'mt-10 w-full overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+            }
+          >
+            <div
+              ref={trackRef}
+              className="relative flex w-max items-center pt-4 pb-6 will-change-transform"
+              style={{
+                gap: H_CARD_GAP,
+                // Lines the first card up with the heading's left edge.
+                paddingLeft: 'max(24px, calc((100vw - 1180px) / 2 + 24px))',
+                paddingRight: 'max(24px, calc((100vw - 1180px) / 2 + 24px))',
+              }}
+            >
+              {ALT_STEPS.map((step, i) => (
+                <div key={step.title} className="snap-center">
+                  <StepCard i={i} active={i === active} />
+                </div>
+              ))}
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export default function AboutPage({
   hero,
   combinedProblem = false,
-}: { hero?: React.ReactNode; combinedProblem?: boolean } = {}) {
+  scatterCta = false,
+  horizontalSteps = false,
+}: {
+  hero?: React.ReactNode
+  combinedProblem?: boolean
+  scatterCta?: boolean
+  horizontalSteps?: boolean
+} = {}) {
   const [tasks, setTasks] = useState<Task[]>(demoTasks)
 
   useEffect(() => {
@@ -1290,6 +1816,9 @@ export default function AboutPage({
       {/* ── How it works ──────────────────────────────────────────────────
           Four steps, each with its own floating-card visual pulled from the
           Figma design system. */}
+      {horizontalSteps ? (
+        <HowItWorksCards />
+      ) : (
       <section id="how-it-works" className="border-t border-border-faint bg-card">
         <div className="mx-auto max-w-[1100px] px-6 py-20">
           <div className="max-w-[640px]">
@@ -1326,6 +1855,7 @@ export default function AboutPage({
           </div>
         </div>
       </section>
+      )}
 
       {/* ── Features ───────────────────────────────────────────────────────
           Calendar sync used to get its own section as if it were the whole
@@ -1441,8 +1971,10 @@ export default function AboutPage({
         </div>
       </section>
 
-      {/* ── FAQ ────────────────────────────────────────────────────────── */}
-      <section>
+      {/* ── FAQ ──────────────────────────────────────────────────────────
+          relative z-[1]: the closing CTA's dog circles spill up into this
+          section and should pass behind its text, not over it. */}
+      <section className="relative z-[1]">
         <div className="mx-auto max-w-[720px] px-6 py-20">
           <p className="font-dm font-bold text-[12px] uppercase tracking-wide text-coral text-center">
             Questions
@@ -1458,6 +1990,10 @@ export default function AboutPage({
         </div>
       </section>
 
+      {scatterCta ? (
+        <ScatterCtaSection />
+      ) : (
+        <>
       {/* ── Closing CTA ───────────────────────────────────────────────────
           Cobalt, not coral-on-black — the brand's other committed color
           gets the big final moment, and Ember stays reserved for the one
@@ -1495,6 +2031,8 @@ export default function AboutPage({
           </a>
         </div>
       </section>
+        </>
+      )}
     </PublicPageShell>
   )
 }
