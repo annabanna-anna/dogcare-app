@@ -4,7 +4,7 @@ import type { Database } from './database.types'
 
 type TaskRow = Database['public']['Tables']['tasks']['Row']
 
-function mapRow(row: TaskRow): Task {
+export function mapTaskRow(row: TaskRow): Task {
   return {
     id: row.id,
     stayId: row.stay_id,
@@ -19,6 +19,7 @@ function mapRow(row: TaskRow): Task {
     dayPart: row.day_part ?? undefined,
     logged: row.logged ?? false,
     originalTime: row.original_time ?? undefined,
+    remindAt: row.remind_at ?? undefined,
     googleExtId: row.google_ext_id ?? undefined,
     googleExtKind: (row.google_ext_kind as 'event' | 'task' | null) ?? undefined,
   }
@@ -38,7 +39,7 @@ export async function listTasksBetween(startIso: string, endIso: string): Promis
     .lte('scheduled_time', endIso)
     .order('scheduled_time')
   if (error) throw error
-  return (data ?? []).map(mapRow)
+  return (data ?? []).map(mapTaskRow)
 }
 
 export async function listTasksByStay(stayId: string): Promise<Task[]> {
@@ -48,7 +49,7 @@ export async function listTasksByStay(stayId: string): Promise<Task[]> {
     .eq('stay_id', stayId)
     .order('scheduled_time')
   if (error) throw error
-  return (data ?? []).map(mapRow)
+  return (data ?? []).map(mapTaskRow)
 }
 
 /** The stay's most recently completed walk or potty break — what an
@@ -65,7 +66,7 @@ export async function getLastOuting(stayId: string): Promise<Task | null> {
     .limit(1)
     .maybeSingle()
   if (error) throw error
-  return data ? mapRow(data) : null
+  return data ? mapTaskRow(data) : null
 }
 
 /** Bulk-inserts generated tasks for a confirmed stay; ids are DB-assigned. */
@@ -89,7 +90,7 @@ export async function createTasks(tasks: Task[]): Promise<Task[]> {
   }))
   const { data, error } = await supabase.from('tasks').insert(rows).select('*')
   if (error) throw error
-  return (data ?? []).map(mapRow)
+  return (data ?? []).map(mapTaskRow)
 }
 
 export async function deleteTasksByStay(stayId: string): Promise<void> {
@@ -109,6 +110,19 @@ export async function updateTaskStatus(id: string, status: TaskStatus, completed
     .from('tasks')
     .update({ status, completed_at: status === 'done' ? (completedAt ?? new Date().toISOString()) : null })
     .eq('id', id)
+  if (error) throw error
+}
+
+/** "Last out was at `at`": any walk or potty break logged later than that is
+ *  moved back to it, or the clock would keep counting from the later one. */
+export async function pullBackOutings(stayId: string, at: string): Promise<void> {
+  const { error } = await supabase
+    .from('tasks')
+    .update({ completed_at: at })
+    .eq('stay_id', stayId)
+    .eq('status', 'done')
+    .in('type', ['walk', 'potty'])
+    .gt('completed_at', at)
   if (error) throw error
 }
 
@@ -132,14 +146,18 @@ export async function updateTaskTimes(changes: TaskTimeChange[]): Promise<void> 
           .from('tasks')
           .update({
             scheduled_time: scheduledTime,
+            // A new time gets a new reminder, even if the old one went out.
+            reminder_sent_at: null,
             ...(withOriginal ? { original_time: originalTime } : {}),
             ...(dayPart !== undefined ? { day_part: dayPart } : {}),
+            // The clock's time for it no longer applies.
+            ...(withOriginal && dayPart !== undefined ? { remind_at: null } : {}),
           })
           .eq('id', id),
       ),
     )
   let results = await run(true)
-  // A database that predates original_time (PGRST204: unknown column) still
+  // A database that predates these columns (PGRST204: unknown column) still
   // saves the new time — the row just can't show the old one yet.
   if (results.some((r) => r.error?.code === 'PGRST204')) results = await run(false)
   const failed = results.find((r) => r.error)

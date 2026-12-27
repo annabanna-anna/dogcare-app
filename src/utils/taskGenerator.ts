@@ -1,4 +1,4 @@
-import { scheduleWithWalks } from './scheduleEntry'
+import { firstOutWalk, scheduleWithWalks } from './scheduleEntry'
 import type { Dog, Stay, Task, TaskType } from '../types'
 import { scheduleEntryDogName, stayDisplayName, stayingDogs } from './dogDisplay'
 import { atTime, dayPartInfo, walkCoversTime } from './outingClock'
@@ -29,6 +29,8 @@ export function generateTasksForStay(dog: Dog, stay: Stay): Task[] {
   const stayDogName = stayDisplayName(dog, stay.dogKeys)
   const setWalkTimes = schedule.filter((e) => e.taskType === 'walk' && !e.dayPart).map((e) => e.time)
 
+  const firstWalk = rule ? firstOutWalk(schedule, rule) : undefined
+
   while (current <= end) {
     for (const entry of schedule) {
       const [hours, minutes] = entry.time.split(':').map(Number)
@@ -38,8 +40,13 @@ export function generateTasksForStay(dog: Dog, stay: Stay): Task[] {
       // Walks planned for a part of the day sit at the window's start; Today
       // labels them by the window instead of a clock time.
       const part = entry.taskType === 'walk' && entry.dayPart ? dayPartInfo(entry.dayPart) : null
+      // The rough walk that's the first time out has a real time: first out.
+      // Not on a day the dog arrives later than that — then it's still rough.
+      const firstOutAt = firstWalk?.entry === entry ? atTime(current, firstWalk.time) : null
+      const isFirstOut = !!firstOutAt && firstOutAt >= start
+      if (isFirstOut) scheduledTime = firstOutAt
       // A window still open at drop-off counts from drop-off.
-      if (part && scheduledTime < start && atTime(current, part.end) > start) scheduledTime = new Date(start)
+      else if (part && scheduledTime < start && atTime(current, part.end) > start) scheduledTime = new Date(start)
 
       // Skip tasks before stay start or after stay end
       if (scheduledTime < start || scheduledTime > end) continue
@@ -54,17 +61,17 @@ export function generateTasksForStay(dog: Dog, stay: Stay): Task[] {
         type: entry.taskType,
         title,
         scheduledTime: scheduledTime.toISOString(),
-        note: part ? [`Around ${part.range}`, entry.note?.trim()].filter(Boolean).join(' · ') : entry.note || undefined,
+        note: part && !isFirstOut ? [`Around ${part.range}`, entry.note?.trim()].filter(Boolean).join(' · ') : entry.note || undefined,
         status: 'pending',
-        dayPart: part?.key,
+        dayPart: isFirstOut ? undefined : part?.key,
       })
     }
 
     if (rule) {
       const outings = [
-        // The day's bookends are potty breaks, unless a set walk sits right
+        // The day's bookends are potty breaks, unless a walk sits right
         // there — then that walk is the first / last time out.
-        ...(walkCoversTime(rule.wakeTime, setWalkTimes)
+        ...(firstWalk || walkCoversTime(rule.wakeTime, setWalkTimes)
           ? []
           : [{ type: 'potty' as const, title: 'Morning potty', at: atTime(current, rule.wakeTime) }]),
         ...(walkCoversTime(rule.bedtime, setWalkTimes)

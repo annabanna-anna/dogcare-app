@@ -8,6 +8,7 @@ import DogPhotoStack, { DogPhoto } from '../components/DogPhotoStack'
 import Button from '../components/Button'
 import { listDogs } from '../lib/dogs'
 import { getStay, updateStay, deleteStay } from '../lib/stays'
+import { syncReminders } from '../lib/reminders'
 import { createTasks, deleteTasksByStay, listTasksByStay } from '../lib/tasks'
 import { generateTasksForStay } from '../utils/taskGenerator'
 import { combineLocalDateTime } from '../utils/dateUtils'
@@ -365,6 +366,7 @@ export default function StartStayPage() {
       if (isGoogleCalendarConnected()) {
         pushTasksToGoogleCalendar(createdTasks).catch(() => {})
       }
+      syncReminders()
       navigate(`/dogs/${selectedDog.id}`)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save changes. Please try again.')

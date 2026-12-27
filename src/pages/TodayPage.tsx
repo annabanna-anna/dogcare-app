@@ -8,10 +8,12 @@ import LogTimeSheet from '../components/LogTimeSheet'
 import LastOutSheet from '../components/LastOutSheet'
 import LastOutPrompt from '../components/LastOutPrompt'
 import EditTimeSheet from '../components/EditTimeSheet'
-import { createTasks, deleteTasksByIds, getLastOuting, listTasksBetween, updateTaskStatus, updateTaskTimes, type TaskTimeChange } from '../lib/tasks'
+import NextReminder from '../components/NextReminder'
+import { createTasks, deleteTasksByIds, getLastOuting, listTasksBetween, pullBackOutings, updateTaskStatus, updateTaskTimes, type TaskTimeChange } from '../lib/tasks'
 import { pushTasksToGoogleCalendar } from '../lib/googleCalendar'
 import { listStays, setStayLastOut } from '../lib/stays'
 import { listDogs } from '../lib/dogs'
+import { syncReminders } from '../lib/reminders'
 import {
   isGoogleCalendarConnected,
   listUpcomingGoogleEvents,
@@ -29,7 +31,8 @@ import {
   startOfWeek,
   toLocalDateKey,
 } from '../utils/dateUtils'
-import { OUTING_TYPES, atTime, dayPartInfo, latestOuting, planOutings } from '../utils/outingClock'
+import { OUTING_TYPES, latestOuting, planOutings } from '../utils/outingClock'
+import { lastOutOf, pendingOutingsOn, planStayDay } from '../utils/stayPlan'
 
 const DISMISSED_KEY = 'heypup-dismissed-stay-suggestions'
 const OUTING_TITLES: Partial<Record<TaskType, string>> = { walk: 'Walk', potty: 'Potty break' }
@@ -121,7 +124,8 @@ export default function TodayPage() {
       return { start, end }
     }
     const start = startOfWeek(selectedDate)
-    const end = addDays(start, 7)
+    // A day past the week, so Saturday still knows tomorrow's first reminder.
+    const end = addDays(start, 8)
     end.setMilliseconds(-1)
     return { start, end }
   }, [selectedDate, viewMode])
@@ -158,12 +162,17 @@ export default function TodayPage() {
     Promise.all(clockStays.map(({ stay }) => getLastOuting(stay.id).then((t) => [stay.id, t] as const)))
       .then((entries) => !cancelled && setLastOutings(Object.fromEntries(entries)))
       .catch(() => {}) // the clock falls back to drop-off time
-    const tick = setInterval(() => setNow(new Date()), 30_000)
     return () => {
       cancelled = true
-      clearInterval(tick)
     }
   }, [clockStays])
+
+  useEffect(() => {
+    const tick = setInterval(() => setNow(new Date()), 30_000)
+    // Plans tomorrow's reminders too, so opening Today once a day is enough.
+    syncReminders()
+    return () => clearInterval(tick)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -328,7 +337,15 @@ export default function TodayPage() {
   function updateStatus(id: string, status: TaskStatus, completedAt?: string) {
     const doneAt = status === 'done' ? (completedAt ?? new Date().toISOString()) : undefined
     setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, status, completedAt: doneAt } : t)))
-    updateTaskStatus(id, status, doneAt).catch((e) => setError(e instanceof Error ? e.message : 'Could not save.'))
+    // The last time out may be from before the loaded week.
+    setLastOutings((prev) =>
+      Object.fromEntries(
+        Object.entries(prev).map(([k, t]) => [k, t?.id === id ? { ...t, status, completedAt: doneAt } : t]),
+      ),
+    )
+    updateTaskStatus(id, status, doneAt)
+      .then(syncReminders)
+      .catch((e) => setError(e instanceof Error ? e.message : 'Could not save.'))
   }
 
   /** Undoes a checked-off task. One logged on the spot was never scheduled, so
@@ -341,7 +358,7 @@ export default function TodayPage() {
     // The fetched last outing may be this same task — drop it so the clock
     // doesn't keep counting from it.
     setLastOutings((prev) => (prev[task.stayId]?.id === id ? { ...prev, [task.stayId]: null } : prev))
-    deleteTasksByIds([id]).catch((e) => {
+    deleteTasksByIds([id]).then(syncReminders).catch((e) => {
       setTasks((prev) => [...prev, task])
       setError(e instanceof Error ? e.message : 'Could not undo.')
     })
@@ -386,57 +403,62 @@ export default function TodayPage() {
         },
       ])
       setTasks((prev) => [...prev, ...created])
+      syncReminders()
       if (dog.outingRule?.askWhenItHappened && created[0]) setLogPrompt({ task: created[0], dog })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save.')
     }
   }
 
-  /** What a stay's clock counts from: the later of the last checked-off walk
-   *  or potty break and the "when was the dog last out?" answer. */
-  function lastOutFor(stay: Stay): { at: Date; label: string; task?: Task } | null {
-    const task = lastOutingFor(stay.id)
-    const taskAt = task?.completedAt ? new Date(task.completedAt) : null
-    const stayAt = stay.lastOutAt ? new Date(stay.lastOutAt) : null
-    if (task && taskAt && (!stayAt || taskAt >= stayAt)) {
-      return { at: taskAt, label: `the ${task.title.toLowerCase()}`, task }
-    }
-    return stayAt ? { at: stayAt, label: 'last out' } : null
-  }
-
-  /** Saves when the dog was last out. Correcting a checked-off walk/potty break
-   *  moves that task; otherwise the time is kept on the stay. */
+  /** Saves when the dog was last out. The answer is the last time out, so
+   *  anything logged after it moves back to it. A later time moves the
+   *  checked-off walk/potty break the clock counts from; with none, the time is
+   *  kept on the stay. */
   async function saveLastOut(stay: Stay, at: Date, task?: Task) {
     setNow(new Date())
-    if (task) {
+    const later = (t: Task) =>
+      t.stayId === stay.id &&
+      t.status === 'done' &&
+      OUTING_TYPES.includes(t.type) &&
+      !!t.completedAt &&
+      new Date(t.completedAt) > at
+    const latest = lastOutingFor(stay.id)
+    const pullBack = !!latest && later(latest)
+    if (task && !pullBack) {
       updateStatus(task.id, 'done', at.toISOString())
       return
     }
     const iso = at.toISOString()
     const setLocal = (lastOutAt: string | undefined) =>
       setActiveDogs((prev) => prev.map((a) => (a.stay.id === stay.id ? { ...a, stay: { ...a.stay, lastOutAt } } : a)))
-    const previous = stay.lastOutAt
-    setLocal(iso)
+    const previous = { tasks, outing: lastOutings[stay.id], lastOutAt: stay.lastOutAt }
+    const saveOnStay = !pullBack || (!!stay.lastOutAt && new Date(stay.lastOutAt) > at)
+    const back = (t: Task) => (later(t) ? { ...t, completedAt: iso } : t)
+    if (pullBack) {
+      setTasks((prev) => prev.map(back))
+      setLastOutings((prev) => ({ ...prev, [stay.id]: prev[stay.id] ? back(prev[stay.id]!) : null }))
+    }
+    if (saveOnStay) setLocal(iso)
     try {
-      await setStayLastOut(stay.id, iso)
+      if (pullBack) await pullBackOutings(stay.id, iso)
+      if (saveOnStay) await setStayLastOut(stay.id, iso)
+      syncReminders()
     } catch (e) {
-      setLocal(previous) // didn't save — don't show a clock that isn't stored
+      // Didn't save — don't show a clock that isn't stored.
+      if (pullBack) {
+        const before = new Map(previous.tasks.map((t) => [t.id, t.completedAt]))
+        setTasks((prev) => prev.map((t) => (later({ ...t, completedAt: before.get(t.id) }) ? { ...t, completedAt: before.get(t.id) } : t)))
+        setLastOutings((prev) => ({ ...prev, [stay.id]: previous.outing }))
+      }
+      if (saveOnStay) setLocal(previous.lastOutAt)
       // Supabase errors are plain objects, not Error instances.
       const message = (e as { message?: string } | null)?.message
       setError(message ? `Could not save the last-out time: ${message}` : 'Could not save the last-out time.')
     }
   }
 
-  const todayKey = toLocalDateKey(now)
   /** Today's pending walks and potty breaks for a stay. */
-  const pendingOutings = (stayId: string) =>
-    tasks.filter(
-      (t) =>
-        t.stayId === stayId &&
-        t.status === 'pending' &&
-        OUTING_TYPES.includes(t.type) &&
-        toLocalDateKey(new Date(t.scheduledTime)) === todayKey,
-    )
+  const pendingOutings = (stayId: string) => pendingOutingsOn(tasks, stayId, now)
 
   // One going-out clock per stay: what it counts from, and the rest of today
   // planned from there — long walks placed in their windows, potty breaks in
@@ -444,24 +466,8 @@ export default function TodayPage() {
   const clocks = isTodaySelected
     ? clockStays.map(({ dog, stay }) => {
         const rule = dog.outingRule!
-        const last = lastOutFor(stay)
-        const firstDay = toLocalDateKey(new Date(stay.startDate)) === todayKey
-        // On the first day, a long walk whose window closed before the clock
-        // started (or before now, if it hasn't) is past — we can't know whether
-        // it happened, so it moves to past tasks instead of showing overdue.
-        const startedAt = stay.lastOutAt ? new Date(stay.lastOutAt) : last ? null : now
-        const passed = new Set(
-          pendingOutings(stay.id)
-            .filter((t) => {
-              if (!firstDay || !startedAt || !t.dayPart) return false
-              return atTime(new Date(t.scheduledTime), dayPartInfo(t.dayPart).end) <= startedAt
-            })
-            .map((t) => t.id),
-        )
-        const pending = pendingOutings(stay.id).filter((t) => !passed.has(t.id))
-        const plan = last
-          ? planOutings({ lastOut: last.at, lastLabel: last.label, rule, pending, today: now, until: new Date(stay.endDate) })
-          : []
+        const last = lastOutOf(stay, lastOutingFor(stay.id))
+        const { plan, passed } = planStayDay({ stay, rule, last, tasks, day: now, now })
         return {
           dog,
           stay,
@@ -529,6 +535,7 @@ export default function TodayPage() {
   async function applyTimes(changes: TaskTimeChange[]) {
     applyLocalOnly(changes)
     await updateTaskTimes(changes)
+    syncReminders()
     const byId = new Map(changes.map((c) => [c.id, c]))
     const moved = tasks.filter((t) => byId.has(t.id)).map((t) => withTime(t, byId.get(t.id)!))
     pushTasksToGoogleCalendar(moved).catch(() => {}) // best-effort, like stay creation
@@ -570,6 +577,7 @@ export default function TodayPage() {
         ])
         if (!created) return
         setTasks((prev) => [...prev, created])
+        syncReminders()
         pushTasksToGoogleCalendar([created]).catch(() => {})
         showMoveToast({ message, previous: [], createdId: created.id })
         return
@@ -630,6 +638,7 @@ export default function TodayPage() {
     try {
       if (createdId) {
         await deleteTasksByIds([createdId])
+        syncReminders()
         setTasks((prev) => prev.filter((t) => t.id !== createdId))
       }
       if (previous.length) await applyTimes(previous)
@@ -643,6 +652,20 @@ export default function TodayPage() {
     (a, b) => new Date(a.scheduledTime).getTime() - new Date(b.scheduledTime).getTime(),
   )
   const pastListByStay = groupByStay(pastList)
+
+  // What reminders go out for from now on, at the times shown on Today. A rough
+  // walk the clock hasn't placed is reminded when its window opens.
+  const reminderTitle = (stayId: string, title: string) =>
+    needsName(stayId) ? `${stayLabel(stayId)}, ${title.toLowerCase()}` : title
+  const upcomingReminders = [
+    ...tasks
+      .filter((t) => t.status === 'pending' && !passedIds.has(t.id))
+      .map((t) => ({
+        at: walkPlans.get(t.id)?.at ?? new Date(t.scheduledTime),
+        title: reminderTitle(t.stayId, t.title),
+      })),
+    ...pottyPlans.map((p) => ({ at: p.at, title: reminderTitle(p.clock.stay.id, 'Potty break') })),
+  ]
 
   type Item =
     | { kind: 'task'; time: Date; task: Task }
@@ -1037,6 +1060,12 @@ export default function TodayPage() {
                 </button>
               </div>
             </section>
+          )}
+
+          {isTodaySelected && upcomingReminders.length > 0 && (
+            <div className="px-6 -mt-2 mb-2">
+              <NextReminder upcoming={upcomingReminders} now={now} />
+            </div>
           )}
 
           {/* Tasks grouped by dog */}

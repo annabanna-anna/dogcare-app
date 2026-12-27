@@ -23,6 +23,7 @@ import AboutPageE from './pages/AboutPageE'
 import PrivacyPage from './pages/PrivacyPage'
 import SplashScreen from './components/SplashScreen'
 import BottomNav from './components/BottomNav'
+import TaskAlarm from './components/TaskAlarm'
 
 /** Routes that render for signed-out visitors: the marketing home and the
  *  privacy policy. Both must be reachable without an account — Google's
@@ -208,6 +209,7 @@ function AppRoutes() {
   return (
     <>
       {splashOverlay}
+      <TaskAlarm />
       <Routes>
         <Route element={<AppLayout />}>
           <Route path="today" element={<TodayPage />} />

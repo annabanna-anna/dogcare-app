@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import {
   CalendarDays,
   Bell,
+  AlarmClock,
   ChevronRight,
   CheckCircle2,
   Circle,
@@ -38,6 +39,8 @@ import {
   getReminderMinutes,
   setReminderMinutes as savePushReminderMinutes,
 } from '../lib/pushNotifications'
+import { getAlarmSettings, previewAlarmSound, saveAlarmSettings } from '../lib/alarm'
+import type { AlarmSettings } from '../lib/alarm'
 
 function PurposeRow({ done, label, soon }: { done: boolean; label: string; soon?: boolean }) {
   return (
@@ -86,6 +89,44 @@ function SettingRow({
         )}
       </div>
       {right}
+    </div>
+  )
+}
+
+const LEAD_OPTIONS = [0, 5, 10, 15, 30, 60]
+
+/** Pills for how long before a task to remind — shared by push and alarm. */
+function LeadTimePicker({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: number
+  onChange: (minutes: number) => void
+}) {
+  return (
+    <div role="group" aria-label={label}>
+      <p className="font-dm font-bold text-[14px] text-text-secondary uppercase tracking-widest mb-3">
+        {label}
+      </p>
+      <div className="flex gap-2 flex-wrap">
+        {LEAD_OPTIONS.map((min) => (
+          <button
+            key={min}
+            type="button"
+            aria-pressed={value === min}
+            onClick={() => onChange(min)}
+            className={`px-4 py-2 rounded-full font-dm font-bold text-[14px] border transition-colors ${
+              value === min
+                ? 'bg-coral border-coral text-white'
+                : 'bg-white border-border-light text-text-secondary'
+            }`}
+          >
+            {min === 0 ? 'On time' : min < 60 ? `${min}m` : '1h'}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
@@ -212,6 +253,7 @@ export default function SyncSettingsPage() {
   const [reminderMinutes, setReminderMinutes] = useState(15)
   const [reminderBusy, setReminderBusy] = useState(false)
   const [reminderError, setReminderError] = useState<string | null>(null)
+  const [alarm, setAlarm] = useState(getAlarmSettings)
   const [userEmail, setUserEmail] = useState<string | null>(null)
   const [feedbackModal, setFeedbackModal] = useState<'bug' | 'contact' | null>(null)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
@@ -306,7 +348,10 @@ export default function SyncSettingsPage() {
     if (reminders) void savePushReminderMinutes(min).catch(() => {})
   }
 
-  const reminderOptions = [0, 5, 10, 15, 30, 60]
+  function updateAlarm(next: AlarmSettings) {
+    saveAlarmSettings(next)
+    setAlarm(next)
+  }
 
   async function handleCalendarToggle(on: boolean) {
     if (!on) {
@@ -463,24 +508,42 @@ export default function SyncSettingsPage() {
             )}
             {reminders && (
               <div className="py-4">
-                <p className="font-dm font-bold text-[14px] text-text-secondary uppercase tracking-widest mb-3">
-                  Remind me before
+                <LeadTimePicker
+                  label="Remind me before"
+                  value={reminderMinutes}
+                  onChange={pickReminderMinutes}
+                />
+              </div>
+            )}
+            <SettingRow
+              icon={<AlarmClock size={18} />}
+              label="Alarm Sound"
+              description="Rings until you stop it, while HeyPup is open"
+              right={
+                <Switch
+                  label="Alarm sound"
+                  checked={alarm.enabled}
+                  onChange={(on) => {
+                    updateAlarm({ ...alarm, enabled: on })
+                    if (on) previewAlarmSound()
+                  }}
+                />
+              }
+            />
+            {alarm.enabled && (
+              <div className="py-4">
+                <LeadTimePicker
+                  label="Ring before"
+                  value={alarm.minutes}
+                  onChange={(minutes) => updateAlarm({ ...alarm, minutes })}
+                />
+                <Button variant="secondary" size="sm" className="mt-4" onClick={previewAlarmSound}>
+                  Play test sound
+                </Button>
+                <p className="font-dm text-[12px] text-text-secondary leading-snug mt-3">
+                  The alarm can't ring when your phone is locked or HeyPup is closed. Keep Push
+                  Notifications on for those times.
                 </p>
-                <div className="flex gap-2 flex-wrap">
-                  {reminderOptions.map((min) => (
-                    <button
-                      key={min}
-                      onClick={() => pickReminderMinutes(min)}
-                      className={`px-4 py-2 rounded-full font-dm font-bold text-[14px] border transition-colors ${
-                        reminderMinutes === min
-                          ? 'bg-coral border-coral text-white'
-                          : 'bg-white border-border-light text-text-secondary'
-                      }`}
-                    >
-                      {min === 0 ? 'On time' : min < 60 ? `${min}m` : '1h'}
-                    </button>
-                  ))}
-                </div>
               </div>
             )}
           </div>

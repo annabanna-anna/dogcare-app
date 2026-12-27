@@ -1,4 +1,4 @@
-import { normalizeScheduleEntry } from '../utils/scheduleEntry'
+import { firstOutWalk, normalizeScheduleEntry, scheduleWithWalks } from '../utils/scheduleEntry'
 import RadioDot from './RadioDot'
 import { Fragment, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { ArrowLeft, ChevronDown, Plus, RotateCcw, X } from 'lucide-react'
@@ -501,11 +501,15 @@ function MealsStep(props: Props) {
 function plannedWalkTimes(rule: OutingRule, schedule: CareScheduleEntry[]): TypicalWalk[] {
   if (rule.longWalks === 'set-times')
     return schedule.filter((e) => e.taskType === 'walk').map((e) => ({ time: e.time }))
-  if (rule.longWalks === 'time-of-day')
+  if (rule.longWalks === 'time-of-day') {
+    // The walk that's the first time out goes at that time, not a rough one.
+    const firstWalk = firstOutWalk(scheduleWithWalks(schedule, rule), rule)
     return rule.dayPartWalks.map((w) => {
+      if (firstWalk?.entry.dayPart === w.dayPart) return { time: firstWalk.time }
       const part = DAY_PARTS.find((d) => d.key === w.dayPart)!
       return { time: part.start, label: part.short }
     })
+  }
   return []
 }
 

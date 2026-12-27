@@ -121,6 +121,9 @@ alter table tasks add column if not exists logged boolean not null default false
 -- The time a task was scheduled for before it was moved on Today ("change
 -- time"), so the row can show it struck through. Null = never moved.
 alter table tasks add column if not exists original_time timestamptz;
+-- When the going-out clock last planned a rough walk for ("~3:43 PM" on
+-- Today); its reminder follows this. Null = remind at scheduled_time.
+alter table tasks add column if not exists remind_at timestamptz;
 
 -- Which dogs on the profile a stay covers ("primary" or an additional_dogs
 -- member id), for stays where some dogs stay home. Null = every dog.
@@ -142,6 +145,21 @@ create table if not exists push_subscriptions (
   auth              text not null,
   reminder_minutes  int not null default 15,
   created_at        timestamptz not null default now()
+);
+
+-- Potty breaks the going-out clock has planned for today and tomorrow. They
+-- aren't tasks until they're logged, so their reminders live here; the app
+-- rewrites these whenever the plan changes (src/lib/reminders.ts).
+create table if not exists planned_reminders (
+  id          uuid primary key default gen_random_uuid(),
+  owner_id    uuid not null references auth.users(id) on delete cascade,
+  stay_id     uuid not null references stays(id) on delete cascade,
+  dog_name    text not null,
+  title       text not null,
+  type        task_type not null default 'potty',
+  remind_for  timestamptz not null,
+  sent_at     timestamptz,
+  unique (stay_id, remind_for)
 );
 
 -- One row per user who connected Google Calendar, holding the long-lived
@@ -187,6 +205,11 @@ create index if not exists feedback_reports_owner_idx on feedback_reports(owner_
 -- The reminder sweep only ever looks at pending, not-yet-notified tasks.
 create index if not exists tasks_reminder_due_idx
   on tasks(scheduled_time) where status = 'pending' and reminder_sent_at is null;
+create index if not exists tasks_remind_at_due_idx
+  on tasks(remind_at) where status = 'pending' and reminder_sent_at is null;
+create index if not exists planned_reminders_due_idx
+  on planned_reminders(remind_for) where sent_at is null;
+create index if not exists planned_reminders_owner_idx on planned_reminders(owner_id);
 
 -- ── updated_at auto-touch ────────────────────────────────────────────────────
 
@@ -209,6 +232,7 @@ alter table dogs enable row level security;
 alter table stays enable row level security;
 alter table tasks enable row level security;
 alter table push_subscriptions enable row level security;
+alter table planned_reminders enable row level security;
 -- No policies by design — see the table comment. Service role only.
 alter table google_credentials enable row level security;
 alter table feedback_reports enable row level security;
@@ -226,6 +250,10 @@ grant execute on function has_google_credentials() to authenticated;
 
 drop policy if exists "Owners manage their push subscriptions" on push_subscriptions;
 create policy "Owners manage their push subscriptions" on push_subscriptions
+  for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
+
+drop policy if exists "Owners manage their planned reminders" on planned_reminders;
+create policy "Owners manage their planned reminders" on planned_reminders
   for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
 drop policy if exists "Owners manage their dogs" on dogs;

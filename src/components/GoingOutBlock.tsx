@@ -2,7 +2,7 @@ import { TASK_TYPE_STYLE } from './taskTypeStyle'
 import type { CareScheduleEntry, OutingRule } from '../types'
 import { formatTime } from '../utils/dateUtils'
 import { dayPartInfo, walkCoversTime } from '../utils/outingClock'
-import { scheduleWithWalks } from '../utils/scheduleEntry'
+import { firstOutWalk, scheduleWithWalks } from '../utils/scheduleEntry'
 
 const clock = (hhmm: string) => formatTime(`2000-01-01T${hhmm}:00`)
 
@@ -16,13 +16,16 @@ export default function GoingOutBlock({ rule, careSchedule }: { rule: OutingRule
     .sort((a, b) => a.time.localeCompare(b.time))
   // An exact walk at the start / end of the day stands in for that potty break.
   const setWalkTimes = planned.filter((e) => !e.dayPart).map((e) => e.time)
+  // So does a rough walk that first out falls in; it goes out at that time.
+  const firstWalk = firstOutWalk(planned, rule)
   const walks = planned.map((e) => {
+    if (firstWalk?.entry === e) return { when: clock(firstWalk.time), sub: e.note }
     if (!e.dayPart) return { when: clock(e.time), sub: e.note }
     const part = dayPartInfo(e.dayPart)
     return { when: part.label, sub: [part.range, e.note?.trim()].filter(Boolean).join(' · ') }
   })
   const lines: { when: string; muted?: boolean; accent?: boolean; type: 'walk' | 'potty'; title: string; sub?: string }[] = [
-    walkCoversTime(rule.wakeTime, setWalkTimes)
+    firstWalk || walkCoversTime(rule.wakeTime, setWalkTimes)
       ? null
       : { when: clock(rule.wakeTime), type: 'potty' as const, title: 'Morning potty' },
     ...walks.slice(0, 1).map((w) => ({ ...w, type: 'walk' as const, title: 'Walk' })),

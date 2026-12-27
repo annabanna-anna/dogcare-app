@@ -1,5 +1,5 @@
 import type { CareScheduleEntry, OutingRule } from '../types'
-import { dayPartInfo } from './outingClock'
+import { BOOKEND_MINUTES, dayPartInfo, minutesOfDay, walkCoversTime } from './outingClock'
 
 /** Only "Other" tasks carry a title. Older setups saved titled meals (e.g.
  *  Snack time) and named medicines — a titled meal becomes Other, and any
@@ -35,4 +35,27 @@ export function scheduleWithWalks(careSchedule: CareScheduleEntry[], rule: Outin
       dayPart: w.dayPart,
     })),
   ].sort((a, b) => a.time.localeCompare(b.time))
+}
+
+/** The rough walk that is the day's first time out, and when: first out falls
+ *  in its window (or just before it opens), so it goes out then instead of a
+ *  morning potty break. Undefined when an exact walk already covers first out.
+ *  A walk for only one of a group's dogs doesn't count — the rest still need
+ *  to go. `schedule` comes from scheduleWithWalks. */
+export function firstOutWalk(
+  schedule: CareScheduleEntry[],
+  rule: OutingRule,
+): { entry: CareScheduleEntry; time: string } | undefined {
+  const walks = schedule.filter((e) => e.taskType === 'walk')
+  if (walkCoversTime(rule.wakeTime, walks.filter((e) => !e.dayPart).map((e) => e.time))) return undefined
+  const wake = minutesOfDay(rule.wakeTime)
+  const entry = walks
+    .filter((e) => {
+      if (!e.dayPart || e.forDog) return false
+      const { start, end } = dayPartInfo(e.dayPart)
+      return wake >= minutesOfDay(start) - BOOKEND_MINUTES && wake < minutesOfDay(end)
+    })
+    .sort((a, b) => a.time.localeCompare(b.time))[0]
+  if (!entry) return undefined
+  return { entry, time: rule.wakeTime > entry.time ? rule.wakeTime : entry.time }
 }

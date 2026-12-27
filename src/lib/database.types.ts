@@ -107,6 +107,7 @@ export interface Database {
           day_part: DayPart | null
           logged: boolean
           original_time: string | null
+          remind_at: string | null
           google_ext_id: string | null
           google_ext_kind: string | null
           reminder_sent_at: string | null
@@ -126,11 +127,36 @@ export interface Database {
           day_part?: DayPart | null
           logged?: boolean
           original_time?: string | null
+          remind_at?: string | null
           google_ext_id?: string | null
           google_ext_kind?: string | null
           reminder_sent_at?: string | null
         }
         Update: Partial<Database['public']['Tables']['tasks']['Insert']>
+      }
+      planned_reminders: {
+        Relationships: []
+        Row: {
+          id: string
+          owner_id: string
+          stay_id: string
+          dog_name: string
+          title: string
+          type: TaskType
+          remind_for: string
+          sent_at: string | null
+        }
+        Insert: {
+          id?: string
+          owner_id: string
+          stay_id: string
+          dog_name: string
+          title: string
+          type: TaskType
+          remind_for: string
+          sent_at?: string | null
+        }
+        Update: Partial<Database['public']['Tables']['planned_reminders']['Insert']>
       }
       push_subscriptions: {
         Relationships: []

@@ -5,6 +5,7 @@ import {
   deletePushedTasksFromGoogle,
   pushTasksToGoogleCalendar,
 } from './googleCalendar'
+import { syncReminders } from './reminders'
 import { generateTasksForStay } from '../utils/taskGenerator'
 import type { Dog } from '../types'
 
@@ -45,4 +46,5 @@ export async function regenerateFutureTasksForDog(dog: Dog): Promise<void> {
       pushTasksToGoogleCalendar(created).catch(() => {})
     }
   }
+  syncReminders()
 }

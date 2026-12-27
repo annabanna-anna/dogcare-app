@@ -44,7 +44,10 @@ self.addEventListener('push', (event) => {
   }
   // The server sends the raw timestamp instead of prose so the time can be
   // formatted here, in the device's own locale and timezone.
-  if (payload.scheduledTime) {
+  if (payload.window) {
+    // A rough walk with no planned time yet: the window has no one time to give.
+    payload.body = 'Any time ' + payload.window
+  } else if (payload.scheduledTime) {
     const scheduled = new Date(payload.scheduledTime)
     const time = scheduled.toLocaleTimeString(undefined, {
       hour: 'numeric',

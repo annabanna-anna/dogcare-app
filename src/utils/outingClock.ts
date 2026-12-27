@@ -44,7 +44,7 @@ export function walkCoversTime(hhmm: string, walkTimes: string[]): boolean {
   return walkTimes.some((w) => Math.abs(minutesOfDay(w) - at) <= BOOKEND_MINUTES)
 }
 
-function minutesOfDay(hhmm: string): number {
+export function minutesOfDay(hhmm: string): number {
   const [h, m] = hhmm.split(':').map(Number)
   return h * 60 + m
 }

@@ -120,6 +120,9 @@ export interface Task {
   logged?: boolean
   /** The scheduled time before it was moved on Today; unset = never moved. */
   originalTime?: string
+  /** When the going-out clock last planned a rough walk for — what its push
+   *  reminder follows. Unset = reminded when the window opens. */
+  remindAt?: string
   // What this task was last pushed to Google as — lets a re-push update the
   // same event/task instead of creating a duplicate.
   googleExtId?: string
