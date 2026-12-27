@@ -40,6 +40,7 @@ export default function TodayPage() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [dogs, setDogs] = useState<Dog[]>([])
   const [activeDogs, setActiveDogs] = useState<{ dog: Dog; stay: Stay }[]>([])
+  const [staysLoaded, setStaysLoaded] = useState(false)
   const [loading, setLoading] = useState(true)
   // Last completed walk/potty break per stay, for "every X hours" dogs. Tasks
   // checked off on this page are merged in live, so this only needs one fetch.
@@ -143,6 +144,7 @@ export default function TodayPage() {
         setActiveDogs(active)
       })
       .catch((e) => !cancelled && setError(e instanceof Error ? e.message : 'Could not load.'))
+      .finally(() => !cancelled && setStaysLoaded(true))
     return () => {
       cancelled = true
     }
@@ -293,6 +295,11 @@ export default function TodayPage() {
     return map
   }, [activeDogs, tasks])
   const stayLabel = (stayId: string) => stayLabels.get(stayId) ?? ''
+  /** Whether a stay's task list needs the dog's name above it. It can go without
+   *  only when Active Care shows that one dog — not once the stay is over (or
+   *  hasn't started), when its card isn't there. */
+  const needsName = (stayId: string) =>
+    isMultiDog || (staysLoaded && !(activeDogs.length === 1 && activeDogs[0].stay.id === stayId))
   const onlyFor = (t: Task) => (t.dogName !== stayLabel(t.stayId) ? t.dogName : undefined)
 
   function groupByStay(list: Task[]) {
@@ -1035,7 +1042,7 @@ export default function TodayPage() {
           {/* Tasks grouped by dog */}
           {pendingGroups.map(({ stayId, dogName, clock, items }) => (
             <section key={stayId} className="px-6 mb-4">
-              {isMultiDog && (
+              {needsName(stayId) && (
                 <p className="font-dm font-bold text-[12px] text-coral uppercase tracking-widest mb-3">
                   {dogName}
                 </p>

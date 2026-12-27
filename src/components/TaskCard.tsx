@@ -257,11 +257,11 @@ export default function TaskCard({ task, onDone, onUndo, showDogName = true, onl
         }}
         className="relative overflow-hidden rounded-r-[10px] bg-cream"
       >
-        <div className="relative flex gap-3">
+        <div className={`relative flex ${dense ? 'gap-3' : 'gap-2'}`}>
         {/* Time column — narrower in dense mode: compact times ("8 AM", "12
-            PM") never need the full 82px the app's longest label ("11:30
-            AM") does. */}
-        <div className={`${dense ? 'w-12 pl-6' : 'w-[82px] pl-2'} shrink-0 pt-1 flex flex-col items-start ${isCompleted || passed ? 'opacity-50' : ''}`}>
+            PM") never need the full 96px the app's longest label ("~10:00
+            AM" plus the pencil) does. */}
+        <div className={`${dense ? 'w-12 pl-6' : 'w-24 pl-2'} shrink-0 pt-1 flex flex-col items-start ${isCompleted || passed ? 'opacity-50' : ''}`}>
           {editable ? (
             // The time is the "change time" control — on the left, away from
             // the swipe-to-done edge. Stopping the pointer here keeps a tap
@@ -275,7 +275,7 @@ export default function TaskCard({ task, onDone, onUndo, showDogName = true, onl
               // without moving the time out of line with other rows.
               className="-m-2 p-2 rounded-[10px] flex flex-col items-start gap-0.5 active:bg-card transition-colors"
             >
-              <span className="flex items-center gap-1.5 font-dm font-bold text-[14px] leading-none py-0.5 text-text-primary whitespace-nowrap">
+              <span className="flex items-center gap-1 font-dm font-bold text-[14px] leading-none py-0.5 text-text-primary whitespace-nowrap">
                 {displayTime}
                 <Pencil size={12} className="shrink-0 -translate-y-px" aria-hidden="true" />
               </span>
@@ -319,7 +319,7 @@ export default function TaskCard({ task, onDone, onUndo, showDogName = true, onl
         {/* Content — min-height keeps every row (even a bare title with no
             dog name or note) as tall as the icon badge beside it. */}
         <div
-          className={`flex-1 min-w-0 flex flex-col justify-start ${dense ? 'min-h-9 pr-3 max-w-[150px]' : 'min-h-16 pr-5'} py-1 ${
+          className={`flex-1 min-w-0 flex flex-col justify-start ${dense ? 'min-h-9 pr-3 max-w-[150px]' : 'min-h-16 pr-3'} py-1 ${
             isCompleted || passed ? 'opacity-50' : ''
           }`}
         >
