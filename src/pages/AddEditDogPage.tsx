@@ -15,7 +15,7 @@ import DogSetupWizard, {
   type SetupAnswers,
   type SetupStep,
 } from '../components/DogSetupWizard'
-import { OutingSettingsCard, hrsLabel } from '../components/GoingOutFields'
+import { OUTING_DAY_ERROR_ID, OutingSettingsCard, hrsLabel } from '../components/GoingOutFields'
 import { getDog, createDog, updateDog, uploadDogPhoto } from '../lib/dogs'
 import { regenerateFutureTasksForDog } from '../lib/stayTaskSync'
 import { TimePickerButton } from '../components/TimePicker'
@@ -33,7 +33,7 @@ import {
   type YesNoUnsure,
 } from '../types'
 import { dogDisplayName, pickCareNotes } from '../utils/dogDisplay'
-import { DEFAULT_OUTING_RULE, dayPartAt, dayPartInfo } from '../utils/outingClock'
+import { DEFAULT_OUTING_RULE, dayPartAt, dayPartInfo, outingDayValid } from '../utils/outingClock'
 import { formatTime } from '../utils/dateUtils'
 
 const MAX_DOGS_IN_GROUP = 3
@@ -1050,6 +1050,10 @@ export default function AddEditDogPage() {
       void doSave()
       return
     }
+    if (form.outingRule && !outingDayValid(form.outingRule)) {
+      document.getElementById(OUTING_DAY_ERROR_ID)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      return
+    }
     // An "every X hours" rule is a schedule on its own, walks included.
     if (schedule.length === 0 && !form.outingRule) {
       setScheduleWarning('empty')
@@ -1467,11 +1471,11 @@ export default function AddEditDogPage() {
               </p>
               <OutingSettingsCard rule={form.outingRule} onPatch={patchOutingRule} />
 
-              <p className="font-dm text-[12px] text-text-secondary px-1">
+              {outingDayValid(form.outingRule) && <p className="font-dm text-[12px] text-text-secondary px-1">
                 Potty breaks fill the gaps — out at least every {hrsLabel(form.outingRule.everyHours)}, from{' '}
                 {formatTime(`2000-01-01T${form.outingRule.wakeTime}:00`)} to{' '}
                 {formatTime(`2000-01-01T${form.outingRule.bedtime}:00`)}.
-              </p>
+              </p>}
               <button
                 type="button"
                 onClick={() => setScheduleMode(false)}

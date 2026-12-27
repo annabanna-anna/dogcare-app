@@ -5,10 +5,13 @@ import { Plus, Minus, Sun, Moon, ArrowRight, type LucideIcon } from 'lucide-reac
 import { TimePickerButton, formatTimeValue } from './TimePicker'
 import { TASK_TYPE_STYLE } from './taskTypeStyle'
 import type { DayPart, LongWalkTiming, OutingRule } from '../types'
-import { BOOKEND_MINUTES, DAY_PARTS } from '../utils/outingClock'
+import { BOOKEND_MINUTES, DAY_PARTS, outingDayValid } from '../utils/outingClock'
 
 const MIN_OUTING_HOURS = 1
 const MAX_OUTING_HOURS = 12
+
+/** The "last out is too early" message, so a blocked Save can scroll to it. */
+export const OUTING_DAY_ERROR_ID = 'outing-day-error'
 
 export const longWalkOptions: { value: LongWalkTiming; label: string; hint: string }[] = [
   { value: 'set-times', label: 'Set times', hint: 'Exact times from the owner, e.g. 7:00 AM' },
@@ -63,25 +66,31 @@ function DayTile({
   value,
   onChange,
   ariaLabel,
+  invalid = false,
 }: {
   icon: LucideIcon
   label: string
   value: string
   onChange: (v: string) => void
   ariaLabel: string
+  invalid?: boolean
 }) {
   return (
     <TimePickerButton
       value={value}
       onChange={onChange}
       ariaLabel={ariaLabel}
-      className="flex-1 min-w-0 bg-white border border-border-light rounded-[14px] px-3 py-2.5 flex flex-col gap-1 active:scale-[0.98] transition-transform"
+      className={`flex-1 min-w-0 bg-white border rounded-[14px] px-3 py-2.5 flex flex-col gap-1 active:scale-[0.98] transition-transform ${
+        invalid ? 'border-[#b91c1c]' : 'border-border-light'
+      }`}
     >
       <span className="flex items-center gap-1.5 font-dm font-medium text-[12px] text-text-secondary">
         <Icon size={14} aria-hidden />
         {label}
       </span>
-      <span className="font-dm font-bold text-[18px] text-text-primary">{formatTimeValue(value)}</span>
+      <span className={`font-dm font-bold text-[18px] ${invalid ? 'text-[#b91c1c]' : 'text-text-primary'}`}>
+        {formatTimeValue(value)}
+      </span>
     </TimePickerButton>
   )
 }
@@ -94,6 +103,7 @@ export function OutingSettingsCard({
   rule: OutingRule
   onPatch: (patch: Partial<OutingRule>) => void
 }) {
+  const dayValid = outingDayValid(rule)
   return (
     <div className="bg-card rounded-[20px] p-4 flex flex-col gap-3">
       <div className="flex items-center gap-3">
@@ -143,8 +153,14 @@ export function OutingSettingsCard({
             value={rule.bedtime}
             onChange={(v) => onPatch({ bedtime: v })}
             ariaLabel="Last out before bed"
+            invalid={!dayValid}
           />
         </div>
+        {!dayValid && (
+          <p id={OUTING_DAY_ERROR_ID} role="alert" className="font-dm text-[14px] text-[#b91c1c] mt-1">
+            Last out has to be later than first out. Check AM/PM.
+          </p>
+        )}
       </div>
       <div className="border-t border-border-light" />
       <div className="flex items-center gap-3">

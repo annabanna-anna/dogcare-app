@@ -17,7 +17,7 @@ import {
   type TaskType,
   type YesNoUnsure,
 } from '../types'
-import { DAY_PARTS, DEFAULT_OUTING_RULE } from '../utils/outingClock'
+import { DAY_PARTS, DEFAULT_OUTING_RULE, outingDayValid } from '../utils/outingClock'
 import { autosize } from '../utils/autosize'
 
 // ─── Answers ─────────────────────────────────────────────────────────────────
@@ -303,9 +303,13 @@ export default function DogSetupWizard(props: Props) {
     (step === 'meals' && props.answers.meals === null) ||
     (step === 'medicine' && props.answers.medicine === null)
 
+  const badOutingDay = !outingDayValid(props.rule)
+
   function handleNext() {
     if (unanswered) return
-    if (step === 'review') return props.onSave()
+    // Skip or the back gesture can leave the going-out question with its
+    // error still there — saving goes back to it.
+    if (step === 'review') return badOutingDay ? goTo('going-out') : props.onSave()
     if (step === 'anything' && props.missingOtherTitle) return props.onOtherTitleTouched()
     goTo(nextStep[step])
   }
@@ -427,7 +431,7 @@ export default function DogSetupWizard(props: Props) {
             <p className="font-dm text-[14px] text-[#b91c1c]">{error}</p>
           </div>
         )}
-        <Button fullWidth size="lg" {...deliberate(handleNext)} disabled={saving || unanswered}>
+        <Button fullWidth size="lg" {...deliberate(handleNext)} disabled={saving || unanswered || (step === 'going-out' && badOutingDay)}>
           {step === 'review' ? (saving ? 'Saving…' : `Save ${dogName}`) : step === 'anything' ? 'Review' : 'Next'}
         </Button>
       </div>
@@ -533,8 +537,12 @@ function GoingOutStep({ rule, onRuleChange, schedule }: Props) {
           </button>
         )}
       </div>
-      <SectionLabel>A typical day</SectionLabel>
-      <TypicalDay rule={rule} walkTimes={plannedWalkTimes(rule, schedule)} />
+      {outingDayValid(rule) && (
+        <>
+          <SectionLabel>A typical day</SectionLabel>
+          <TypicalDay rule={rule} walkTimes={plannedWalkTimes(rule, schedule)} />
+        </>
+      )}
     </>
   )
 }

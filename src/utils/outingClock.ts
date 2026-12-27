@@ -49,6 +49,11 @@ function minutesOfDay(hhmm: string): number {
   return h * 60 + m
 }
 
+/** The day has to end after it starts: last out later than first out. */
+export function outingDayValid(rule: OutingRule): boolean {
+  return minutesOfDay(rule.bedtime) > minutesOfDay(rule.wakeTime)
+}
+
 /** `date` with its clock time set to `hhmm`. */
 export function atTime(date: Date, hhmm: string): Date {
   const result = new Date(date)
