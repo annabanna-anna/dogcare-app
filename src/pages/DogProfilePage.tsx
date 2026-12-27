@@ -23,6 +23,7 @@ import CareNoteSection from '../components/CareNoteSection'
 import DogTabs from '../components/DogTabs'
 import Button from '../components/Button'
 import GoingOutBlock from '../components/GoingOutBlock'
+import { dayPartInfo } from '../utils/outingClock'
 import { getDog, deleteDog } from '../lib/dogs'
 import { listStays } from '../lib/stays'
 import { formatTime, formatShortDate } from '../utils/dateUtils'
@@ -180,18 +181,20 @@ export default function DogProfilePage() {
           if (dog.outingRule && entry.taskType === 'walk') return null
           const { icon: Icon, bg } = TASK_TYPE_STYLE[entry.taskType] ?? TASK_TYPE_STYLE.other
           const onlyFor = isGroup ? scheduleEntryDogName(dog, entry.forDog) : undefined
+          const part = entry.dayPart ? dayPartInfo(entry.dayPart) : null
+          const note = [part?.range, entry.note].filter(Boolean).join(' · ')
           return (
-          <div key={i} className={`flex gap-3 ${entry.note ? 'items-start' : 'items-center'}`}>
+          <div key={i} className={`flex gap-3 ${note ? 'items-start' : 'items-center'}`}>
             <span
               className={`font-dm font-bold text-[14px] text-text-primary w-[68px] shrink-0 ${
-                entry.note ? 'pt-0.5' : ''
+                note ? 'pt-0.5' : ''
               }`}
             >
-              {formatTime(`2000-01-01T${entry.time}:00`)}
+              {part ? part.label : formatTime(`2000-01-01T${entry.time}:00`)}
             </span>
             <div
               className={`size-6 rounded-full flex items-center justify-center shrink-0 ${bg} ${
-                entry.note ? 'mt-0.5' : ''
+                note ? 'mt-0.5' : ''
               }`}
             >
               <Icon size={12} className="text-white" />
@@ -207,9 +210,9 @@ export default function DogProfilePage() {
                   </span>
                 )}
               </div>
-              {entry.note && (
+              {note && (
                 <p className="font-dm text-[12px] text-text-secondary mt-0.5">
-                  {entry.note}
+                  {note}
                 </p>
               )}
             </div>

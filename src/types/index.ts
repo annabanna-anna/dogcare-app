@@ -5,7 +5,8 @@ export type DogSize = 'small' | 'medium' | 'large' | 'extra-large'
 export type YesNoUnsure = 'yes' | 'no' | 'unsure'
 
 export interface CareScheduleEntry {
-  time: string     // e.g. "08:00"
+  time: string     // e.g. "08:00"; the window's start when dayPart is set
+  dayPart?: DayPart      // walks only: a rough part of the day instead of an exact time
   taskType: TaskType
   note?: string
   customTitle?: string   // short task title, e.g. "Nail trim" or a medicine's name; required when taskType is 'other'
@@ -20,8 +21,10 @@ export interface DayPartWalk {
   note?: string
 }
 
-/** How the long walks are planned: at set times (walk entries in the care
- *  schedule), by rough time of day (dayPartWalks), or not yet known. */
+/** How the long walks are planned: as walk entries in the care schedule
+ *  ('set-times' — each exact or rough, see CareScheduleEntry.dayPart), by rough
+ *  time of day from setup (dayPartWalks), or not yet known. Edit Dog always
+ *  saves walks as schedule entries. */
 export type LongWalkTiming = 'set-times' | 'time-of-day' | 'unsure'
 
 /** "Going out": the dog needs to be out at least every everyHours. Long

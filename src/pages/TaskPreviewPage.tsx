@@ -7,6 +7,7 @@ import { getDog } from '../lib/dogs'
 import { createStay } from '../lib/stays'
 import { createTasks } from '../lib/tasks'
 import { generateTasksForStay } from '../utils/taskGenerator'
+import { dayPartInfo } from '../utils/outingClock'
 import { isGoogleCalendarConnected, pushTasksToGoogleCalendar } from '../lib/googleCalendar'
 import { formatDayHeading, formatTime, toLocalDateKey } from '../utils/dateUtils'
 import type { Dog, Task } from '../types'
@@ -66,6 +67,7 @@ export default function TaskPreviewPage() {
       if (!map.has(key)) map.set(key, [])
       map.get(key)!.push(task)
     }
+    for (const dayTasks of map.values()) dayTasks.sort((x, y) => x.scheduledTime.localeCompare(y.scheduledTime))
     return map
   }, [tasks])
 
@@ -122,11 +124,13 @@ export default function TaskPreviewPage() {
 
   return (
     <div className="min-h-svh bg-cream pb-28">
-      <PageHeader
-        back
-        title="Preview Tasks"
-        subtitle={`${stayDisplayName(dog, state.dogKeys)} · ${tasks.length} tasks`}
-      />
+      <div className="sticky top-0 z-30 bg-cream">
+        <PageHeader
+          back
+          title="Preview Tasks"
+          subtitle={`${stayDisplayName(dog, state.dogKeys)} · ${tasks.length} tasks`}
+        />
+      </div>
 
       <div className="px-6 mt-4 flex flex-col gap-6">
         {error && (
@@ -172,7 +176,7 @@ export default function TaskPreviewPage() {
                       )}
                     </div>
                     <span className="font-dm font-bold text-[14px] text-text-muted shrink-0 pt-0.5">
-                      {formatTime(task.scheduledTime)}
+                      {task.dayPart ? dayPartInfo(task.dayPart).label : formatTime(task.scheduledTime)}
                     </span>
                   </div>
                 )

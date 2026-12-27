@@ -25,6 +25,11 @@ export function dayPartInfo(key: DayPart) {
   return DAY_PARTS.find((d) => d.key === key) ?? DAY_PARTS[0]
 }
 
+/** The part of the day an exact time is in, or the last one before it. */
+export function dayPartAt(hhmm: string): DayPart {
+  return [...DAY_PARTS].reverse().find((d) => d.start <= hhmm)?.key ?? 'morning'
+}
+
 /** A set walk this close to the start or end of the day stands in for the
  *  morning / bedtime potty break. */
 export const BOOKEND_MINUTES = 30

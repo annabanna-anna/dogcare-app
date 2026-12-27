@@ -211,21 +211,19 @@ function MonthGrid({
       <div className="grid grid-cols-7 gap-y-1">
         {cells.map((day, i) => {
           if (!day) return <div key={i} className="h-10" />
-          const col = i % 7
           const isStart = day === startDay
           const isEnd = day === endDay
           const selected = isStart || isEnd
           const inRange = hasRange && day >= startDay && day <= endDay!
-          // The shaded strip rounds off at the range's ends and at week edges.
-          const roundLeft = isStart || col === 0
-          const roundRight = isEnd || col === 6
+          // The shaded strip rounds off only where the stay starts and ends; at
+          // a week's edge it stays square, since it carries on in the next row.
           const date = parseDay(day)
           return (
             <div
               key={i}
               className={`h-10 flex items-center justify-center ${inRange ? 'bg-coral-soft' : ''} ${
-                inRange && roundLeft ? 'rounded-l-full' : ''
-              } ${inRange && roundRight ? 'rounded-r-full' : ''}`}
+                inRange && isStart ? 'rounded-l-full' : ''
+              } ${inRange && isEnd ? 'rounded-r-full' : ''}`}
             >
               <button
                 type="button"

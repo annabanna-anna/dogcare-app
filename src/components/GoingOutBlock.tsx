@@ -2,6 +2,7 @@ import { TASK_TYPE_STYLE } from './taskTypeStyle'
 import type { CareScheduleEntry, OutingRule } from '../types'
 import { formatTime } from '../utils/dateUtils'
 import { dayPartInfo, walkCoversTime } from '../utils/outingClock'
+import { scheduleWithWalks } from '../utils/scheduleEntry'
 
 const clock = (hhmm: string) => formatTime(`2000-01-01T${hhmm}:00`)
 
@@ -10,21 +11,16 @@ const clock = (hhmm: string) => formatTime(`2000-01-01T${hhmm}:00`)
  *  the morning potty to the bedtime one. */
 export default function GoingOutBlock({ rule, careSchedule }: { rule: OutingRule; careSchedule: CareScheduleEntry[] }) {
   const hrs = `${rule.everyHours} ${rule.everyHours === 1 ? 'hr' : 'hrs'}`
-  const setWalks =
-    rule.longWalks === 'set-times'
-      ? careSchedule.filter((e) => e.taskType === 'walk').sort((a, b) => a.time.localeCompare(b.time))
-      : []
-  // A set walk at the start / end of the day stands in for that potty break.
-  const setWalkTimes = setWalks.map((e) => e.time)
-  const walks =
-    rule.longWalks === 'set-times'
-      ? setWalks.map((e) => ({ when: clock(e.time), sub: e.note }))
-      : rule.longWalks === 'time-of-day'
-        ? rule.dayPartWalks.map((w) => {
-            const part = dayPartInfo(w.dayPart)
-            return { when: part.label, sub: [part.range, w.note?.trim()].filter(Boolean).join(' · ') }
-          })
-        : []
+  const planned = scheduleWithWalks(careSchedule, rule)
+    .filter((e) => e.taskType === 'walk')
+    .sort((a, b) => a.time.localeCompare(b.time))
+  // An exact walk at the start / end of the day stands in for that potty break.
+  const setWalkTimes = planned.filter((e) => !e.dayPart).map((e) => e.time)
+  const walks = planned.map((e) => {
+    if (!e.dayPart) return { when: clock(e.time), sub: e.note }
+    const part = dayPartInfo(e.dayPart)
+    return { when: part.label, sub: [part.range, e.note?.trim()].filter(Boolean).join(' · ') }
+  })
   const lines: { when: string; muted?: boolean; accent?: boolean; type: 'walk' | 'potty'; title: string; sub?: string }[] = [
     walkCoversTime(rule.wakeTime, setWalkTimes)
       ? null
