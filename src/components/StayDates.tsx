@@ -68,12 +68,12 @@ function CardLine({
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0">
         <p className="font-dm font-bold text-[12px] text-text-muted uppercase tracking-widest">{label}</p>
-        <p className="font-dm font-semibold text-[16px] text-text-primary truncate">{formatStayDay(day)}</p>
+        <p className={`font-dm font-semibold text-[16px] text-text-primary truncate ${invalid ? 'line-through' : ''}`}>
+          {formatStayDay(day)}
+        </p>
       </div>
       <p
-        className={`font-dm font-medium text-[16px] shrink-0 ${
-          invalid ? 'text-[#b91c1c] line-through decoration-[#b91c1c]' : 'text-text-secondary'
-        }`}
+        className={`font-dm font-medium text-[16px] text-text-secondary shrink-0 ${invalid ? 'line-through' : ''}`}
       >
         {formatTimeValue(time)}
       </p>
@@ -136,12 +136,15 @@ function RangeTile({
   label,
   text,
   state,
+  invalid = false,
   onClick,
 }: {
   label: string
   text: string
   /** active = the next calendar tap sets this end; empty = waiting for a pick */
   state: 'idle' | 'active' | 'empty'
+  /** Crossed out, like iOS Calendar: the end isn't after the start. */
+  invalid?: boolean
   onClick: () => void
 }) {
   const styles =
@@ -167,7 +170,7 @@ function RangeTile({
       <p
         className={`font-dm font-semibold text-[14px] truncate ${
           state === 'empty' ? 'text-coral' : 'text-text-primary'
-        }`}
+        } ${invalid ? 'line-through' : ''}`}
       >
         {text}
       </p>
@@ -217,14 +220,19 @@ function MonthGrid({
           const inRange = hasRange && day >= startDay && day <= endDay!
           // The shaded strip rounds off only where the stay starts and ends; at
           // a week's edge it stays square, since it carries on in the next row.
+          // Its round ends are centered on the day's circle (half the strip's
+          // 40px height from the middle of the cell), so the rim is even.
           const date = parseDay(day)
           return (
-            <div
-              key={i}
-              className={`h-10 flex items-center justify-center ${inRange ? 'bg-coral-soft' : ''} ${
-                inRange && isStart ? 'rounded-l-full' : ''
-              } ${inRange && isEnd ? 'rounded-r-full' : ''}`}
-            >
+            <div key={i} className="relative h-10 flex items-center justify-center">
+              {inRange && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-y-0 bg-coral-soft ${
+                    isStart ? 'left-[calc(50%-20px)] rounded-l-full' : 'left-0'
+                  } ${isEnd ? 'right-[calc(50%-20px)] rounded-r-full' : 'right-0'}`}
+                />
+              )}
               <button
                 type="button"
                 onClick={() => onPick(day)}
@@ -234,7 +242,7 @@ function MonthGrid({
                   month: 'long',
                   day: 'numeric',
                 })}
-                className={`size-9 rounded-full flex items-center justify-center font-dm text-[14px] transition-colors ${
+                className={`relative size-9 rounded-full flex items-center justify-center font-dm text-[14px] transition-colors ${
                   selected
                     ? 'bg-coral text-white font-bold'
                     : day === today
@@ -337,6 +345,7 @@ export function StayDatesSheet({
               label="End"
               text={endDay ? formatStayDay(endDay) : 'Tap the last day'}
               state={endDay === null ? 'empty' : focus === 'end' ? 'active' : 'idle'}
+              invalid={endBeforeStart}
               onClick={() => setFocus('end')}
             />
           </div>
@@ -381,18 +390,21 @@ export function StayDatesSheet({
               />
             </div>
             <div className="flex items-center justify-between">
-              <div>
+              <div className="relative">
                 <p className="font-dm font-medium text-[16px] text-text-primary">End time</p>
+                {/* Sighted users see the end crossed out instead. */}
                 {endBeforeStart && (
-                  <p className="font-dm text-[14px] text-[#b91c1c]">Has to be after the start</p>
+                  <p role="alert" className="sr-only">
+                    End has to be after the start
+                  </p>
                 )}
               </div>
               <TimePickerButton
                 value={endTime}
                 onChange={setEndTime}
                 ariaLabel="End time"
-                className={`w-[132px] bg-white border rounded-[12px] pl-4 pr-8 py-2 font-dm font-medium text-[16px] ${
-                  endBeforeStart ? 'border-[#b91c1c] text-[#b91c1c]' : 'border-border-light text-text-primary'
+                className={`w-[132px] bg-white border border-border-light rounded-[12px] pl-4 pr-8 py-2 font-dm font-medium text-[16px] text-text-primary ${
+                  endBeforeStart ? 'line-through' : ''
                 }`}
               />
             </div>

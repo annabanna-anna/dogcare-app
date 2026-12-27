@@ -15,7 +15,7 @@ import DogSetupWizard, {
   type SetupAnswers,
   type SetupStep,
 } from '../components/DogSetupWizard'
-import { OUTING_DAY_ERROR_ID, OutingSettingsCard, hrsLabel } from '../components/GoingOutFields'
+import { OUTING_DAY_ID, OutingSettingsCard, hrsLabel } from '../components/GoingOutFields'
 import { getDog, createDog, updateDog, uploadDogPhoto } from '../lib/dogs'
 import { regenerateFutureTasksForDog } from '../lib/stayTaskSync'
 import { TimePickerButton } from '../components/TimePicker'
@@ -50,13 +50,10 @@ const scheduleTypeOptions: { value: TaskType; label: string }[] = [
   { value: 'other', label: 'Other' },
 ]
 
-/** Edit Dog lists walks in their own block. */
-const nonWalkTypeOptions = scheduleTypeOptions.filter((o) => o.value !== 'walk')
-
 const scheduleNotePlaceholder: Record<TaskType, string> = {
   walk: 'Note (optional) — e.g. avoid dog park',
-  meal: 'Note (optional) — e.g. 1 cup of dried kibble',
-  medication: 'Note (optional) — e.g. 1 Apoquel tablet with food',
+  meal: 'Note (optional) — e.g. 1 cup kibble',
+  medication: 'Note (optional) — e.g. with food',
   potty: 'Note (optional) — e.g. backyard only',
   other: 'Note (optional)',
 }
@@ -937,9 +934,9 @@ export default function AddEditDogPage() {
   function patchOutingRule(patch: Partial<OutingRule>) {
     setForm((prev) => (prev.outingRule ? { ...prev, outingRule: { ...prev.outingRule, ...patch } } : prev))
   }
-  /** Adds a walk at the first part of the day that doesn't have one yet,
+  /** Adds an entry, a walk to begin with, at the first part of the day without one,
    *  counting from Morning; Early morning and Night come last. */
-  function addWalk() {
+  function addToSchedule() {
     setSchedule((prev) => {
       const taken = new Set(prev.filter((e) => e.taskType === 'walk').map((e) => e.dayPart ?? dayPartAt(e.time)))
       const order: DayPart[] = ['morning', 'midday', 'afternoon', 'evening', 'early-morning', 'night']
@@ -1051,7 +1048,7 @@ export default function AddEditDogPage() {
       return
     }
     if (form.outingRule && !outingDayValid(form.outingRule)) {
-      document.getElementById(OUTING_DAY_ERROR_ID)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      document.getElementById(OUTING_DAY_ID)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       return
     }
     // An "every X hours" rule is a schedule on its own, walks included.
@@ -1162,18 +1159,19 @@ export default function AddEditDogPage() {
     entry: CareScheduleEntry,
     i: number,
     typeOptions = scheduleTypeOptions,
-    opts: { hideTitle?: boolean; walkRow?: boolean } = {},
+    opts: { hideTitle?: boolean; roughWalks?: boolean } = {},
   ) => (
               <div key={i} className="bg-white border border-border-light rounded-[12px] p-3 flex flex-col gap-2">
                 <div className="flex gap-2 items-center">
-                  {opts.walkRow ? (
+                  {/* Only walks can have a rough time; everything else gets the time wheel. */}
+                  {opts.roughWalks && entry.taskType === 'walk' ? (
                     <WalkTimeButton
                       value={entry}
                       onChange={({ time, dayPart }) =>
                         setSchedule((prev) => prev.map((en, j) => (j === i ? { ...en, time, dayPart } : en)))
                       }
                     />
-                  ) : (<>
+                  ) : (
                   <TimePickerButton
                     value={entry.time}
                     onChange={(v) =>
@@ -1181,18 +1179,21 @@ export default function AddEditDogPage() {
                         prev.map((en, j) => (j === i ? { ...en, time: v } : en)),
                       )
                     }
-                    className="w-[118px] shrink-0 bg-white border border-border-light rounded-[10px] pl-3 pr-7 py-2 font-dm font-bold text-[14px] text-text-primary"
+                    className={`${opts.roughWalks ? 'w-[136px]' : 'w-[118px]'} shrink-0 bg-white border border-border-light rounded-[10px] pl-3 pr-7 py-2 font-dm font-bold text-[14px] text-text-primary`}
                   />
+                  )}
                   <div className="relative flex-1 min-w-0">
                     <select
                       value={entry.taskType}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const taskType = e.target.value as TaskType
                         setSchedule((prev) =>
                           prev.map((en, j) =>
-                            j === i ? { ...en, taskType: e.target.value as TaskType } : en,
+                            // Only walks keep a rough time.
+                            j === i ? { ...en, taskType, dayPart: taskType === 'walk' ? en.dayPart : undefined } : en,
                           ),
                         )
-                      }
+                      }}
                       className="w-full bg-white border border-border-light rounded-[10px] pl-3 pr-7 py-2 font-dm font-bold text-[14px] text-text-primary focus:outline-none focus:border-coral transition-colors appearance-none"
                     >
                       {typeOptions.map((o) => (
@@ -1206,11 +1207,10 @@ export default function AddEditDogPage() {
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
                     />
                   </div>
-                  </>)}
                   <button
                     onClick={() => setSchedule((prev) => prev.filter((_, j) => j !== i))}
                     className="size-8 rounded-full bg-[#f3f4f6] flex items-center justify-center text-text-secondary shrink-0 active:bg-[#e5e7eb] transition-colors"
-                    aria-label={opts.walkRow ? 'Remove walk' : 'Remove schedule entry'}
+                    aria-label="Remove schedule entry"
                   >
                     <X size={14} />
                   </button>
@@ -1502,9 +1502,6 @@ export default function AddEditDogPage() {
               </button>
             </>
           )}
-          <p className="font-dm font-bold text-[12px] text-text-secondary uppercase tracking-widest mb-3 px-1">
-            Walks
-          </p>
           {!form.outingRule && (
             <label className="flex items-center gap-2 px-1 mb-3 cursor-pointer">
               <input
@@ -1518,35 +1515,18 @@ export default function AddEditDogPage() {
               </span>
             </label>
           )}
-          <div className="flex flex-col gap-2 mb-6">
-            {schedule.map((entry, i) =>
-              entry.taskType === 'walk' ? renderEntry(entry, i, undefined, { walkRow: true }) : null,
-            )}
-            <button
-              type="button"
-              onClick={addWalk}
-              className="w-full py-3 rounded-[12px] border-2 border-dashed border-border-light flex items-center justify-center gap-1.5 font-dm font-bold text-[14px] text-text-secondary active:bg-gray-50 transition-colors"
-            >
-              <Plus size={16} />
-              Add a walk
-            </button>
-          </div>
           <p className="font-dm font-bold text-[12px] text-text-secondary uppercase tracking-widest mb-3 px-1">
-            Meals, meds &amp; more
+            Walks, meals &amp; more
           </p>
           <div className="flex flex-col gap-2">
-            {schedule.map((entry, i) => (entry.taskType === 'walk' ? null : renderEntry(entry, i, nonWalkTypeOptions)))}
+            {schedule.map((entry, i) => renderEntry(entry, i, undefined, { roughWalks: true }))}
             <button
-              onClick={() =>
-                setSchedule((prev) => [
-                  ...prev,
-                  { time: '08:00', taskType: 'meal', note: '' },
-                ])
-              }
+              type="button"
+              onClick={addToSchedule}
               className="w-full py-3 rounded-[12px] border-2 border-dashed border-border-light flex items-center justify-center gap-1.5 font-dm font-bold text-[14px] text-text-secondary active:bg-gray-50 transition-colors"
             >
               <Plus size={16} />
-              Add a meal or task
+              Add to schedule
             </button>
           </div>
         </section>

@@ -10,8 +10,8 @@ import { BOOKEND_MINUTES, DAY_PARTS, outingDayValid } from '../utils/outingClock
 const MIN_OUTING_HOURS = 1
 const MAX_OUTING_HOURS = 12
 
-/** The "last out is too early" message, so a blocked Save can scroll to it. */
-export const OUTING_DAY_ERROR_ID = 'outing-day-error'
+/** The first out → last out row, so a blocked Save can scroll to it. */
+export const OUTING_DAY_ID = 'outing-day'
 
 export const longWalkOptions: { value: LongWalkTiming; label: string; hint: string }[] = [
   { value: 'set-times', label: 'Set times', hint: 'Exact times from the owner, e.g. 7:00 AM' },
@@ -73,6 +73,7 @@ function DayTile({
   value: string
   onChange: (v: string) => void
   ariaLabel: string
+  /** Crossed out, like iOS Calendar: this time can't be right. */
   invalid?: boolean
 }) {
   return (
@@ -80,15 +81,13 @@ function DayTile({
       value={value}
       onChange={onChange}
       ariaLabel={ariaLabel}
-      className={`flex-1 min-w-0 bg-white border rounded-[14px] px-3 py-2.5 flex flex-col gap-1 active:scale-[0.98] transition-transform ${
-        invalid ? 'border-[#b91c1c]' : 'border-border-light'
-      }`}
+      className="flex-1 min-w-0 bg-white border border-border-light rounded-[14px] px-3 py-2.5 flex flex-col gap-1 active:scale-[0.98] transition-transform"
     >
       <span className="flex items-center gap-1.5 font-dm font-medium text-[12px] text-text-secondary">
         <Icon size={14} aria-hidden />
         {label}
       </span>
-      <span className={`font-dm font-bold text-[18px] ${invalid ? 'text-[#b91c1c]' : 'text-text-primary'}`}>
+      <span className={`font-dm font-bold text-[18px] text-text-primary ${invalid ? 'line-through' : ''}`}>
         {formatTimeValue(value)}
       </span>
     </TimePickerButton>
@@ -136,7 +135,7 @@ export function OutingSettingsCard({
       <div className="border-t border-border-light" />
       {/* The day's bookends. Each is a potty break unless a set walk lands
           within 30 min — then that walk is the first / last time out. */}
-      <div className="flex flex-col gap-1">
+      <div id={OUTING_DAY_ID} className="relative flex flex-col gap-1">
         <p className="font-dm font-bold text-[14px] text-text-primary">Their day</p>
         <div className="flex items-center gap-2">
           <DayTile
@@ -156,9 +155,10 @@ export function OutingSettingsCard({
             invalid={!dayValid}
           />
         </div>
+        {/* Sighted users see the time crossed out instead. */}
         {!dayValid && (
-          <p id={OUTING_DAY_ERROR_ID} role="alert" className="font-dm text-[14px] text-[#b91c1c] mt-1">
-            Last out has to be later than first out. Check AM/PM.
+          <p role="alert" className="sr-only">
+            Last out has to be later than first out
           </p>
         )}
       </div>

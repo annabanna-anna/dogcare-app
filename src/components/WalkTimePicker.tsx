@@ -86,7 +86,7 @@ function WalkTimeSheet({
   )
 }
 
-/** A walk's time field: "Morning · 8–11 AM" or "4:30 PM". Opens a sheet to pick either kind. */
+/** A walk's time field: "Morning" or "4:30 PM". Opens a sheet to pick either kind. */
 export default function WalkTimeButton({ value, onChange }: { value: WalkTime; onChange: (v: WalkTime) => void }) {
   const [open, setOpen] = useState(false)
   const part = value.dayPart ? dayPartInfo(value.dayPart) : null
@@ -96,15 +96,9 @@ export default function WalkTimeButton({ value, onChange }: { value: WalkTime; o
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Walk time: ${part ? `${part.label}, ${part.range}` : formatTimeValue(value.time)}`}
-        className="relative flex-1 min-w-0 text-left bg-white border border-border-light rounded-[10px] pl-3 pr-8 py-2 font-dm font-bold text-[14px] text-text-primary"
+        className="relative w-[136px] shrink-0 whitespace-nowrap text-left bg-white border border-border-light rounded-[10px] pl-3 pr-7 py-2 font-dm font-bold text-[14px] text-text-primary"
       >
-        {part ? (
-          <>
-            {part.label} <span className="font-normal text-text-secondary">· {part.range}</span>
-          </>
-        ) : (
-          formatTimeValue(value.time)
-        )}
+        {part ? part.label : formatTimeValue(value.time)}
         <ChevronDown
           size={14}
           className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
