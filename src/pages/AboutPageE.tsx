@@ -440,7 +440,7 @@ function StayStage() {
 
 function StayHero() {
   return (
-    <section className="mx-auto max-w-[1180px] px-6 pt-12 pb-20 sm:pt-20 sm:pb-24 grid gap-12 lg:grid-cols-[1fr_560px] lg:gap-14 lg:items-center">
+    <section className="mx-auto max-w-[1180px] [--page-pad:24px] md:[--page-pad:40px] lg:[--page-pad:48px] xl:[--page-pad:64px] px-[var(--page-pad)] pt-12 pb-20 sm:pt-20 sm:pb-24 grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,500px)] xl:grid-cols-[minmax(0,1fr)_560px] lg:gap-14 lg:items-center">
       <div>
         <p className="rise-in font-dm font-bold text-[14px] uppercase tracking-[0.08em] text-coral">
           Task-tracking web app for dog sitters

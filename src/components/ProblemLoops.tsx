@@ -6,7 +6,7 @@ import { ChevronDown, ChevronUp, FileText, Search } from 'lucide-react'
    Lists loop seamlessly by rendering their content twice and sliding up
    exactly half (.loop-up in index.css); prefers-reduced-motion freezes them. */
 
-const NINO_PHOTO = '/how-it-works/step1-nino-2.png'
+const MARJORIE_PHOTO = '/how-it-works/step2-marjorie-2.png'
 
 /** Wraps every "breakfast" in a search-hit highlight. */
 function Highlight({ text }: { text: string }) {
@@ -28,17 +28,17 @@ function Highlight({ text }: { text: string }) {
 
 const CHAT: { me?: boolean; text: string }[] = [
   { text: 'Hiii so excited for this weekend!!' },
-  { text: 'He eats twice a day' },
-  { text: "oh and don't forget his pill" },
+  { text: 'She eats twice a day' },
+  { text: "oh and don't forget her pill" },
   { text: 'the green bottle, not the white one' },
   { me: true, text: 'Got it!' },
   { text: 'Breakfast around 7? or 7:30 on weekends' },
-  { text: "lol he'll pretend he hasn't eaten" },
+  { text: "lol she'll pretend she hasn't eaten" },
   { text: 'vet is 555-0142 just in case' },
   { me: true, text: 'Perfect, thanks' },
-  { text: 'sometimes he skips breakfast when it’s hot' },
-  { text: 'he LOVES the squeaky duck' },
-  { text: 'walk him before 8 or he gets antsy' },
+  { text: 'sometimes she skips breakfast when it’s hot' },
+  { text: 'she LOVES the squeaky duck' },
+  { text: 'walk her before 8 or she gets antsy' },
 ]
 
 function ChatLoop() {
@@ -100,7 +100,7 @@ function PdfLoop() {
   const [page, setPage] = useState(3)
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const t = setInterval(() => setPage((p) => (p >= 14 ? 1 : p + 1)), 1400)
+    const t = setInterval(() => setPage((p) => (p >= 10 ? 1 : p + 1)), 1400)
     return () => clearInterval(t)
   }, [])
 
@@ -108,9 +108,9 @@ function PdfLoop() {
     <div className="relative h-full bg-[#5b5b66] overflow-hidden">
       <div className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 bg-[#2f2f36] px-4 py-3">
         <FileText size={16} className="text-white/80 shrink-0" />
-        <span className="font-dm text-[14px] text-white truncate flex-1">Nino_care_FINAL_v3.pdf</span>
+        <span className="font-dm text-[14px] text-white truncate flex-1">Marjorie_care_FINAL_v3.pdf</span>
         <span className="font-dm text-[12px] text-white/70 tabular-nums shrink-0">
-          {page} / 14
+          {page} / 10
         </span>
       </div>
       <div className="loop-up flex flex-col pt-16 px-6" style={{ '--loop-dur': '10s' } as React.CSSProperties}>
@@ -130,6 +130,24 @@ function formatClock(minutesAfter7: number) {
   return `7:${String(minutesAfter7).padStart(2, '0')}`
 }
 
+/** A hand-drawn teardrop, traced from the reference sketch: one thick,
+ *  round-capped white stroke, pointed at the top, flatter on the
+ *  left, fuller on the right. No fill. */
+function HandTear({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="120 105 160 265" className={className} aria-hidden="true">
+      <path
+        d="M160 122C185 150 228 190 245 220C262 255 262 300 250 320C240 338 210 345 190 352C165 360 140 345 137 310C135 275 150 215 155 175C158 150 158 130 160 122"
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth="28"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 function AskAgainLoop() {
   // The clock runs from 7:02 to 7:58 and starts over: still "Delivered".
   const [mins, setMins] = useState(2)
@@ -146,9 +164,9 @@ function AskAgainLoop() {
     <div className="relative h-full bg-[#f4f4f6] overflow-hidden flex flex-col">
       <div className="flex items-center gap-3 bg-white px-4 py-3 border-b border-border-faint">
         {/* Round photo in a round slot (Shape Match Rule). */}
-        <img src={NINO_PHOTO} alt="" className="size-8 rounded-full object-cover" />
+        <img src={MARJORIE_PHOTO} alt="" className="size-8 rounded-full object-cover" />
         <div className="min-w-0">
-          <p className="font-dm font-bold text-[14px] text-text-primary leading-tight">Nino's owner</p>
+          <p className="font-dm font-bold text-[14px] text-text-primary leading-tight">Marjorie's owner</p>
           <p className="font-dm text-[12px] text-text-muted leading-tight">last seen 2h ago</p>
         </div>
       </div>
@@ -160,10 +178,14 @@ function AskAgainLoop() {
       </div>
       <div className="flex items-center justify-between gap-3 bg-white px-4 py-3 border-t border-border-faint">
         <div className="flex items-center gap-2">
-          {/* Rounded-square photo, matching its rounded-square spot. */}
-          <img src={NINO_PHOTO} alt="" className="size-10 rounded-[10px] object-cover" />
+          {/* Rounded-square photo, matching its rounded-square spot, with a
+              hand-drawn tear under her eye. */}
+          <div className="relative shrink-0">
+            <img src={MARJORIE_PHOTO} alt="" className="size-10 rounded-[10px] object-cover" />
+            <HandTear className="absolute left-[64%] top-[40%] w-[8px]" />
+          </div>
           <p className="font-dm text-[14px] text-text-secondary leading-tight">
-            Nino, still waiting
+            Marjorie, still waiting
             <br />
             for breakfast
           </p>
@@ -176,7 +198,7 @@ function AskAgainLoop() {
 
 const LOOPS = [
   { title: 'Scroll the chat', body: 'Was it 7 or 7:30? It’s in there somewhere, between the duck and the vet.', Scene: ChatLoop },
-  { title: 'Dig through the PDF', body: 'Fourteen pages. Breakfast is under “Misc.” Probably.', Scene: PdfLoop },
+  { title: 'Dig through the PDF', body: 'Ten pages. Breakfast is under “Misc.” Probably.', Scene: PdfLoop },
   { title: 'Ask the owner. Again.', body: 'Then wait, while a hungry dog stares at you.', Scene: AskAgainLoop },
 ]
 

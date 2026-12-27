@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { CalendarDays, ChevronDown, Check, Plus, Search, Trash2, X } from 'lucide-react'
+import { ChevronDown, Check, Plus, Search, Trash2, X } from 'lucide-react'
 import DogIcon from '../components/icons/DogIcon'
-import { TimePickerButton } from '../components/TimePicker'
+import { StayDatesCard } from '../components/StayDates'
 import PageHeader from '../components/PageHeader'
 import DogPhotoStack, { DogPhoto } from '../components/DogPhotoStack'
 import Button from '../components/Button'
@@ -210,60 +210,6 @@ function DogPickerSheet({
   )
 }
 
-function DateTimeField({
-  label,
-  day,
-  time,
-  onDayChange,
-  onTimeChange,
-  invalid = false,
-}: {
-  label: string
-  day: string
-  time: string
-  onDayChange: (v: string) => void
-  onTimeChange: (v: string) => void
-  /** Struck through in red — e.g. an end that falls before the start. */
-  invalid?: boolean
-}) {
-  // Red + strikethrough, like iOS Calendar. The ::-webkit-datetime-edit
-  // variants reach the date input's inner text, which ignores the input's own
-  // text-decoration on iOS Safari.
-  const invalidText = invalid
-    ? 'text-[#b91c1c] line-through decoration-[#b91c1c] [&::-webkit-datetime-edit]:text-[#b91c1c] [&::-webkit-datetime-edit]:line-through'
-    : 'text-text-primary'
-  return (
-    <div>
-      <label className="block font-dm font-bold text-[12px] text-text-secondary uppercase tracking-widest mb-1.5">
-        {label}
-      </label>
-      <div className="flex gap-2">
-        <div className="relative flex-1 min-w-0">
-          <input
-            type="date"
-            value={day}
-            onChange={(e) => onDayChange(e.target.value)}
-            onClick={(e) => {
-              const input = e.currentTarget
-              if (typeof input.showPicker === 'function') input.showPicker()
-            }}
-            className={`w-full bg-white border border-border-light rounded-[12px] px-4 py-3 font-dm text-[16px] ${invalidText} focus:outline-none focus:border-coral transition-colors appearance-none [&::-webkit-calendar-picker-indicator]:opacity-0`}
-          />
-          <CalendarDays
-            size={18}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
-          />
-        </div>
-        <TimePickerButton
-          value={time}
-          onChange={onTimeChange}
-          className={`w-[132px] shrink-0 bg-white border border-border-light rounded-[12px] pl-4 pr-8 py-3 font-dm text-[16px] ${invalidText}`}
-        />
-      </div>
-    </div>
-  )
-}
-
 /** Order-insensitive key for comparing dog selections; null (every dog) → "". */
 function dogKeysId(keys: string[] | null): string {
   return (keys ?? []).slice().sort().join(',')
@@ -315,7 +261,6 @@ export default function StartStayPage() {
   const [startTime, setStartTime] = useState(startParam.time)
   const [endDay, setEndDay] = useState(endParam.day)
   const [endTime, setEndTime] = useState(endParam.time)
-  const [endDayEdited, setEndDayEdited] = useState(isEditMode)
   const [notes, setNotes] = useState('')
   // Which dogs on the profile are staying; null = every dog
   // A calendar suggestion for only some dogs on a profile passes ?keys=.
@@ -332,16 +277,6 @@ export default function StartStayPage() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
-
-  function handleStartDayChange(day: string) {
-    setStartDay(day)
-    if (!endDayEdited) setEndDay(day)
-  }
-
-  function handleEndDayChange(day: string) {
-    setEndDayEdited(true)
-    setEndDay(day)
-  }
 
   useEffect(() => {
     listDogs()
@@ -362,7 +297,6 @@ export default function StartStayPage() {
         setStartTime(start.time)
         setEndDay(end.day)
         setEndTime(end.time)
-        setEndDayEdited(true)
         setNotes(stay.notes ?? '')
         setDogKeys(stay.dogKeys ?? null)
         setOriginal({
@@ -576,23 +510,16 @@ export default function StartStayPage() {
           <p className="font-dm font-bold text-[14px] text-text-secondary uppercase tracking-widest mb-3">
             Stay Dates
           </p>
-          <div className="flex flex-col gap-3">
-            <DateTimeField
-              label="Start"
-              day={startDay}
-              time={startTime}
-              onDayChange={handleStartDayChange}
-              onTimeChange={setStartTime}
-            />
-            <DateTimeField
-              label="End"
-              day={endDay}
-              time={endTime}
-              onDayChange={handleEndDayChange}
-              onTimeChange={setEndTime}
-              invalid={endBeforeStart}
-            />
-          </div>
+          <StayDatesCard
+            value={{ startDay, startTime, endDay, endTime }}
+            onChange={(v) => {
+              setStartDay(v.startDay)
+              setStartTime(v.startTime)
+              setEndDay(v.endDay)
+              setEndTime(v.endTime)
+            }}
+            invalid={endBeforeStart}
+          />
         </section>
 
         {/* Stay notes */}

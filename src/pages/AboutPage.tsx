@@ -12,13 +12,14 @@ import {
   CheckCircle2,
   Pill,
   PawPrint,
+  Toilet,
   Search,
   FileText,
   AlertTriangle,
-  ShieldAlert,
 } from 'lucide-react'
 import PublicPageShell from '../components/PublicPageShell'
 import ProblemLoops from '../components/ProblemLoops'
+import { ARTEMIS, CareTags, GEORGE, ProfileFillsIn, ScrapsToProfile } from '../components/StepOneVisuals'
 import PhoneFrame from '../components/PhoneFrame'
 import TaskCard from '../components/TaskCard'
 import Button from '../components/Button'
@@ -340,174 +341,152 @@ function AddDogPhotoCollage() {
   )
 }
 
-// Step 2's time wheel (matches the Figma "step 2 animation" reference,
-// node 114:1528: three keyframes — static fields showing 9:00 AM, a wheel
-// stopped on 8:30 am, then the same wheel stopped on 9:00 am). Both the
-// hour and minute columns move, so this jumps between two known values
-// rather than looping continuously — each wheel is 3 back-to-back copies
-// of its value list so the current value can always sit centered with a
-// row of "neighbors" above and below, and so the 8:30→9:00 move can always
-// animate forward (never backward) even when it crosses a cycle boundary.
-const pad = (n: number) => String(n).padStart(2, '0')
-const WHEEL_HOURS = Array.from({ length: 12 }, (_, i) => String(i + 1))
-const WHEEL_MINUTES = Array.from({ length: 12 }, (_, i) => pad(i * 5))
-const WHEEL_HOURS_STRIP = [...WHEEL_HOURS, ...WHEEL_HOURS, ...WHEEL_HOURS]
-const WHEEL_MINUTES_STRIP = [...WHEEL_MINUTES, ...WHEEL_MINUTES, ...WHEEL_MINUTES]
-const WHEEL_ROW = 32
+/** Every horizontal How it works visual (steps 1–4) is laid out 400px wide
+ *  and exactly this tall, so FitVisual scales them all the same and the
+ *  cards' UIs line up. It's step 2's natural height. */
+const STEP_VISUAL_H = 374
 
-const WHEEL_HOUR_IDX_8 = WHEEL_HOURS.length + WHEEL_HOURS.indexOf('8')
-const WHEEL_HOUR_IDX_9 = WHEEL_HOURS.length + WHEEL_HOURS.indexOf('9')
-const WHEEL_MINUTE_IDX_30 = WHEEL_MINUTES.length + WHEEL_MINUTES.indexOf('30')
-// The next cycle's "00" (not this cycle's) so the minute column always
-// scrolls forward past 55, the same way a real minute hand would.
-const WHEEL_MINUTE_IDX_00 = WHEEL_MINUTES.length * 2 + WHEEL_MINUTES.indexOf('00')
+// Step 2: picking the stay's dates, in the look of the app's Stay dates sheet
+// (src/components/StayDates.tsx): range tiles, the month grid, the two time
+// fields, and "Done · N nights". One-shot: tap the first day, tap the last
+// day (the range fills in), set each time, tap Done.
+// Aug 2026: the three weeks around the stay (Sun Aug 9 – Sat Aug 29).
+const STAY_WEEKS = [9, 16, 23].map((sun) => Array.from({ length: 7 }, (_, i) => sun + i))
+const STAY_START = 20
+const STAY_END = 25
+// sheet, tap start day, tap end day, start time, end time, Done down, Done up
+const START_STAY_TIMES = [100, 900, 1700, 2500, 3200, 4000, 4200]
 
-function WheelColumn({ stripValues, index, width }: { stripValues: string[]; index: number; width: number }) {
+/** One end of the stay: its day and time together, as in the sheet's range
+ *  tiles. Dashed while waiting for a pick, tinted while being set. */
+function StayEndTile({
+  label,
+  day,
+  time,
+  state,
+}: {
+  label: string
+  day: string | null
+  time: string | null
+  state: 'idle' | 'active' | 'empty'
+}) {
+  const styles =
+    state === 'empty'
+      ? 'bg-white border-dashed border-coral'
+      : state === 'active'
+        ? 'bg-coral-soft border-transparent'
+        : 'bg-card border-transparent'
   return (
-    <div className="relative overflow-hidden" style={{ width, height: WHEEL_ROW * 3 }}>
-      <div
-        style={{
-          transform: `translateY(-${(index - 1) * WHEEL_ROW}px)`,
-          transition: 'transform 0.7s cubic-bezier(0.4, 0, 0.2, 1)',
-        }}
+    <div className={`flex-1 min-w-0 rounded-[12px] border px-3 py-2 transition-colors duration-300 ${styles}`}>
+      <p
+        className={`font-dm font-bold text-[12px] uppercase tracking-widest ${
+          state === 'idle' ? 'text-text-muted' : 'text-coral'
+        }`}
       >
-        {stripValues.map((v, i) => (
-          <div
-            key={i}
-            className="flex items-center justify-center font-dm font-bold text-[18px] text-text-primary"
-            style={{ height: WHEEL_ROW }}
-          >
-            {v}
-          </div>
-        ))}
-      </div>
+        {label}
+      </p>
+      {/* Keyed so each new value pops in, like the picker settling on it. */}
+      <p key={`day-${day}`} className={`font-dm font-semibold text-[14px] truncate ${day ? 'check-pop text-text-primary' : 'text-coral'}`}>
+        {day ?? 'Tap a day'}
+      </p>
+      <p key={`time-${time}`} className={`font-dm text-[14px] text-text-secondary ${time ? 'check-pop' : ''}`}>
+        {time ?? '—'}
+      </p>
     </div>
   )
 }
-
-function TimeWheelDemo({ showFinal }: { showFinal: boolean }) {
-  const hourIdx = showFinal ? WHEEL_HOUR_IDX_9 : WHEEL_HOUR_IDX_8
-  const minuteIdx = showFinal ? WHEEL_MINUTE_IDX_00 : WHEEL_MINUTE_IDX_30
-
-  return (
-    <div className="relative w-full rounded-[12px]" style={{ height: WHEEL_ROW * 3 + 16 }}>
-      <div
-        className="absolute inset-x-2 rounded-[8px] bg-card pointer-events-none"
-        style={{ top: '50%', height: WHEEL_ROW + 4, transform: 'translateY(-50%)' }}
-      />
-      <div className="relative flex items-center justify-center h-full gap-1">
-        <WheelColumn stripValues={WHEEL_HOURS_STRIP} index={hourIdx} width={32} />
-        <span className="font-dm font-bold text-[18px] text-text-primary">:</span>
-        <WheelColumn stripValues={WHEEL_MINUTES_STRIP} index={minuteIdx} width={36} />
-        <div className="flex flex-col items-center justify-center w-[40px]" style={{ height: WHEEL_ROW * 3 }}>
-          <span style={{ height: WHEEL_ROW }} />
-          <span className="flex items-center justify-center font-dm font-bold text-[18px] text-text-primary" style={{ height: WHEEL_ROW }}>
-            am
-          </span>
-          <span className="flex items-center justify-center font-dm text-[14px] text-text-muted" style={{ height: WHEEL_ROW }}>
-            pm
-          </span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// Fixed height for the fields↔wheel swap area so the card never resizes
-// when it switches between them, regardless of which is naturally taller.
-const STAY_DATES_HEIGHT = 160
-// Both layers (fields and wheel) are always mounted, stacked, and
-// crossfaded via opacity — smoother and slower than an instant swap, and
-// avoids the pop of mounting/unmounting the wheel outright.
-const CROSSFADE_MS = 700
-
-// Timeline (all relative to the visual scrolling into view), one-shot:
-//   0                    → fields showing
-//   OPEN_MS              → crossfade begins: fields out, wheel in (already on 8:30)
-//   OPEN_MS+FADE         → wheel fully visible on 8:30
-//   ...+HOLD_830_MS      → value flips to 9:00 (WheelColumn's own 0.7s transition scrolls it there)
-//   ...+SCROLL+HOLD_900  → crossfade begins: wheel out, fields in (now showing 9:00 AM)
-const START_STAY_OPEN_MS = 700
-const WHEEL_SCROLL_MS = 700
-const WHEEL_HOLD_830_MS = 700
-const WHEEL_HOLD_900_MS = 1000
-const START_STAY_SHOW_FINAL_MS = START_STAY_OPEN_MS + CROSSFADE_MS + WHEEL_HOLD_830_MS
-const START_STAY_CLOSE_MS = START_STAY_SHOW_FINAL_MS + WHEEL_SCROLL_MS + WHEEL_HOLD_900_MS
 
 function StartStayCollage() {
   const [ref, inView] = useInView<HTMLDivElement>()
-  const [picking, setPicking] = useState(false)
-  const [showFinal, setShowFinal] = useState(false)
+  const [phase, setPhase] = useState(0)
 
   useEffect(() => {
     if (!inView) return
-    const openTimer = setTimeout(() => setPicking(true), START_STAY_OPEN_MS)
-    const flipTimer = setTimeout(() => setShowFinal(true), START_STAY_SHOW_FINAL_MS)
-    const closeTimer = setTimeout(() => setPicking(false), START_STAY_CLOSE_MS)
-    return () => {
-      clearTimeout(openTimer)
-      clearTimeout(flipTimer)
-      clearTimeout(closeTimer)
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setPhase(START_STAY_TIMES.length)
+      return
     }
+    const ids = START_STAY_TIMES.map((t, i) => setTimeout(() => setPhase(i + 1), t))
+    return () => ids.forEach(clearTimeout)
   }, [inView])
 
+  const hasStart = phase >= 2
+  const hasEnd = phase >= 3
+  const done = phase >= 5
+
   return (
-    <div ref={ref} className="mx-auto w-full max-w-[380px] rounded-[20px] bg-white border border-border-faint px-[18px] py-5">
-      <div className="flex items-center gap-4">
-        <div className="size-[80px] shrink-0">
-          <img src="/how-it-works/step2-marjorie-2.png" alt="" className="size-full object-contain" />
-        </div>
-        <div>
-          <p className="font-outfit font-bold text-[22px] text-text-primary leading-none">Marjorie</p>
-          <p className="font-dm text-[14px] text-text-secondary mt-1">Miniature Poodle, Mixed</p>
-        </div>
-      </div>
-
-      {/* Fixed height so swapping to the wheel and back never resizes the
-          card; both layers stay mounted and crossfade via opacity instead
-          of an instant conditional swap. */}
-      <div className="mt-5 relative overflow-hidden" style={{ height: STAY_DATES_HEIGHT }}>
-        <div
-          className="absolute inset-0 flex flex-col justify-center gap-3 transition-opacity ease-in-out"
-          style={{ transitionDuration: `${CROSSFADE_MS}ms`, opacity: picking ? 0 : 1 }}
-        >
+    <div
+      ref={ref}
+      aria-hidden="true"
+      className="pointer-events-none mx-auto w-full flex flex-col justify-center"
+      style={{ height: STEP_VISUAL_H }}
+    >
+      <div className={`pop-in-target ${phase >= 1 ? 'pop-in' : ''}`}>
+        <div className="bg-cream border border-border-faint rounded-[22px] p-4 flex flex-col gap-4">
           <div>
-            <p className="font-dm font-bold text-[12px] text-text-secondary tracking-[0.05em] mb-1.5">START</p>
-            <div className="flex gap-2">
-              <div className="flex-1 flex items-center justify-between rounded-[12px] border border-border-light px-4 py-3">
-                <span className="font-dm text-[16px] text-text-primary">Aug 20, 2026</span>
-                <CalendarDays size={18} className="text-text-muted" />
-              </div>
-              <div className="shrink-0 w-[108px] rounded-[12px] border border-border-light px-4 py-3">
-                <span className="font-dm text-[16px] text-text-primary">9:00 AM</span>
-              </div>
+            <p className="font-dm font-bold text-[16px] text-text-primary mb-2">August 2026</p>
+            <div className="grid grid-cols-7 mb-1">
+              {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+                <p key={i} className="text-center font-dm font-semibold text-[12px] text-text-muted">
+                  {d}
+                </p>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 gap-y-1">
+              {STAY_WEEKS.flat().map((day, i) => {
+                const col = i % 7
+                const isStart = hasStart && day === STAY_START
+                const isEnd = hasEnd && day === STAY_END
+                const inRange = hasEnd && day >= STAY_START && day <= STAY_END
+                return (
+                  <div key={day} className="relative h-10 flex items-center justify-center">
+                    {/* The range band: exactly the circle's height, and on the
+                        first/last day it starts at the circle's centre, so the
+                        circle caps it cleanly. Week edges round it off. */}
+                    {inRange && (
+                      <span
+                        className={`absolute top-1/2 -translate-y-1/2 h-9 bg-coral-soft ${
+                          day !== STAY_START && col === 0 ? 'rounded-l-full' : ''
+                        } ${day !== STAY_END && col === 6 ? 'rounded-r-full' : ''}`}
+                        style={{ left: day === STAY_START ? '50%' : 0, right: day === STAY_END ? '50%' : 0 }}
+                      />
+                    )}
+                    <span
+                      className={`relative size-9 rounded-full flex items-center justify-center font-dm text-[14px] ${
+                        isStart || isEnd ? 'check-pop bg-coral text-white font-bold' : 'text-text-primary font-medium'
+                      }`}
+                    >
+                      {day}
+                    </span>
+                  </div>
+                )
+              })}
             </div>
           </div>
-          <div>
-            <p className="font-dm font-bold text-[12px] text-text-secondary tracking-[0.05em] mb-1.5">END</p>
-            <div className="flex gap-2">
-              <div className="flex-1 flex items-center justify-between rounded-[12px] border border-border-light px-4 py-3">
-                <span className="font-dm text-[16px] text-text-primary">Aug 25, 2026</span>
-                <CalendarDays size={18} className="text-text-muted" />
-              </div>
-              <div className="shrink-0 w-[108px] rounded-[12px] border border-border-light px-4 py-3">
-                <span className="font-dm text-[16px] text-text-primary">5:00 PM</span>
-              </div>
-            </div>
+
+          <div className="flex items-center gap-2">
+            <StayEndTile
+              label="Start"
+              day={hasStart ? 'Thu, Aug 20' : null}
+              time={phase >= 4 ? '9:00 AM' : null}
+              state={!hasStart ? 'empty' : phase === 4 ? 'active' : 'idle'}
+            />
+            <ArrowRight size={16} className="text-text-muted shrink-0" />
+            <StayEndTile
+              label="End"
+              day={hasEnd ? 'Tue, Aug 25' : null}
+              time={done ? '5:00 PM' : null}
+              state={hasStart && !hasEnd ? 'empty' : phase === 5 ? 'active' : 'idle'}
+            />
+          </div>
+
+          <div className={`transition-transform duration-200 ${phase === 6 ? 'scale-[0.96]' : ''}`}>
+            <Button fullWidth tabIndex={-1} disabled={!hasEnd}>
+              {hasEnd ? 'Done · 5 nights' : 'Done'}
+            </Button>
           </div>
         </div>
-        <div
-          className="absolute inset-0 flex flex-col justify-center transition-opacity ease-in-out"
-          style={{ transitionDuration: `${CROSSFADE_MS}ms`, opacity: picking ? 1 : 0 }}
-        >
-          <TimeWheelDemo showFinal={showFinal} />
-        </div>
       </div>
-
-      <Button fullWidth size="lg" className="mt-5 pointer-events-none" tabIndex={-1} aria-hidden="true">
-        <CalendarDays size={16} />
-        Start a Stay
-      </Button>
     </div>
   )
 }
@@ -711,7 +690,7 @@ const CHECK_OFF_TASKS = [
 // real swipe-to-complete gesture (src/components/TaskCard.tsx), not the
 // live drag-driven component itself. It's then removed from the list,
 // same as a real completed task.
-function CheckOffCollage() {
+function CheckOffCollage({ compact = false }: { compact?: boolean }) {
   const [ref, inView] = useInView<HTMLDivElement>()
   const [taskGone, setTaskGone] = useState(false)
 
@@ -722,7 +701,15 @@ function CheckOffCollage() {
   }, [inView])
 
   return (
-    <div ref={ref} className="mx-auto w-full max-w-[380px] rounded-[20px] bg-white border border-border-faint overflow-hidden">
+    <div
+      ref={ref}
+      className={`mx-auto w-full rounded-[20px] bg-white border border-border-faint overflow-hidden flex flex-col ${
+        compact ? '' : 'max-w-[380px]'
+      }`}
+      // Compact (horizontal cards): the shared step height; the task list
+      // takes what's left and clips, with a fade at the bottom.
+      style={compact ? { height: STEP_VISUAL_H } : undefined}
+    >
       <div className="px-6 pt-6 pb-3">
         <p className="font-dm font-bold text-[12px] uppercase tracking-[0.05em] text-coral">
           {formatTodayHeading()}
@@ -734,9 +721,12 @@ function CheckOffCollage() {
       </div>
       <div className="px-6 pb-4">
         <div className="inline-flex items-center gap-2.5 rounded-full border border-border-light pl-1.5 pr-4 py-1.5">
-          <img src="/how-it-works/step5-rusty.png" alt="" className="size-9 rounded-full object-cover" />
+          <div className="flex -space-x-3 shrink-0">
+            <img src={GEORGE.photo} alt="" className="size-9 rounded-full object-cover border-2 border-white" />
+            <img src={ARTEMIS.photo} alt="" className="size-9 rounded-full object-cover border-2 border-white" />
+          </div>
           <div>
-            <p className="font-dm font-bold text-[14px] text-text-primary leading-none">Rusty</p>
+            <p className="font-dm font-bold text-[14px] text-text-primary leading-none">George & Artemis</p>
             <p className="font-dm text-[12px] text-text-secondary mt-1">Until Aug 25</p>
           </div>
         </div>
@@ -746,11 +736,15 @@ function CheckOffCollage() {
           fades out, and the 4th task slides up from just below the
           card's own overflow-hidden edge into the newly-freed last slot. */}
       <div
-        className="relative overflow-hidden"
-        style={{
-          height:
-            CHECK_OFF_ROW_HEIGHT * CHECK_OFF_VISIBLE_ROWS + CHECK_OFF_ROW_GAP * (CHECK_OFF_VISIBLE_ROWS - 1) + 24,
-        }}
+        className={`relative overflow-hidden ${compact ? 'flex-1 min-h-0' : ''}`}
+        style={
+          compact
+            ? undefined
+            : {
+                height:
+                  CHECK_OFF_ROW_HEIGHT * CHECK_OFF_VISIBLE_ROWS + CHECK_OFF_ROW_GAP * (CHECK_OFF_VISIBLE_ROWS - 1) + 24,
+              }
+        }
       >
         {CHECK_OFF_TASKS.map((task, i) => {
           const isFirst = i === 0
@@ -774,6 +768,9 @@ function CheckOffCollage() {
             </div>
           )
         })}
+        {compact && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white to-transparent" />
+        )}
       </div>
     </div>
   )
@@ -788,21 +785,21 @@ function CheckOffCollage() {
 // stretched to the surrounding card's width.
 const NOTIFICATIONS = [
   {
-    id: 'luna',
-    photo: '/how-it-works/step4-luna.png',
-    message: "Don't forget, it's time for Luna's walk 🐾",
+    id: 'artemis-pill',
+    photo: ARTEMIS.photo,
+    message: "Artemis's thyroid pill is due with breakfast 💊",
     time: '3m ago',
   },
   {
-    id: 'puffin',
-    photo: '/how-it-works/step4-puffin.png',
-    message: "Puffin's breakfast time is coming up 🥣",
+    id: 'george-breakfast',
+    photo: GEORGE.photo,
+    message: "George's breakfast time. No chicken! 🥣",
     time: '12m ago',
   },
   {
-    id: 'poppy',
-    photo: '/how-it-works/step4-poppy.png',
-    message: 'Poppy might need a potty break soon 🚽',
+    id: 'artemis-walk',
+    photo: ARTEMIS.photo,
+    message: 'Walk time for George and Artemis 🐾',
     time: '25m ago',
   },
 ]
@@ -831,7 +828,7 @@ function NotificationCard({ n }: { n: (typeof NOTIFICATIONS)[number] }) {
 // included) via a CSS transform on an unscaled inner wrapper, rather than
 // recalculating every pixel value — guarantees the enlarged version stays
 // exactly proportional to the 306px-wide design.
-const NOTIFICATION_SCALE = 1.5 * 0.8
+const NOTIFICATION_SCALE = 1.1
 
 function NotificationStackCollage() {
   const [ref, inView] = useInView<HTMLDivElement>()
@@ -876,15 +873,37 @@ function NotificationStackCollage() {
   )
 }
 
+/** Step 5 in the horizontal cards: the check-off list at the shared height. */
+function CheckOffCompact() {
+  return <CheckOffCollage compact />
+}
+
+/** Step 4 in the horizontal cards: the notification stack on a lock screen,
+ *  so it's a whole UI at the shared height rather than a short floating stack. */
+function NotificationLockScreen() {
+  return (
+    <div
+      className="rounded-[20px] bg-cream border border-border-faint px-4 flex flex-col items-center justify-center gap-6"
+      style={{ height: STEP_VISUAL_H }}
+    >
+      <div className="text-center">
+        <p className="font-dm font-semibold text-[14px] text-text-secondary">Thursday, August 20</p>
+        <p className="font-outfit font-bold text-[48px] text-text-primary leading-none tracking-[-0.02em] mt-1">6:58</p>
+      </div>
+      <NotificationStackCollage />
+    </div>
+  )
+}
+
 const ALT_STEPS = [
   {
     title: 'Add the dog',
-    body: 'Breed, size, owner contact, and the care notes you actually need at 6am: food, meds, behaviour, emergencies.',
+    body: 'Breed, owner contact, and the care notes you need at 6am: food, meds, behaviour, emergencies.',
     Visual: AddDogPhotoCollage,
   },
   {
     title: 'Start a stay',
-    body: 'Pick the dates. Their regular daily schedule comes along with them. Rover synced to Google Calendar? HeyPup spots the booking and asks if you want to start the stay.',
+    body: 'Pick the dates and their daily routine comes along. HeyPup can even spot Rover bookings for you.',
     Visual: StartStayCollage,
   },
   {
@@ -894,36 +913,44 @@ const ALT_STEPS = [
   },
   {
     title: 'Reminders find you',
-    body: "A push notification for each task, timed to the schedule. Add HeyPup to your home screen first — that's what turns notifications on your phone.",
+    body: 'A push notification for each task, right on time. Add HeyPup to your home screen to get them.',
     Visual: NotificationStackCollage,
   },
   {
     title: 'Check off as you go',
-    body: 'One tap per task, one hand, mid-shift. Skip or reschedule when the day moves.',
+    body: 'One tap per task, one hand, mid-shift. Skip or reschedule a task when the day moves.',
     Visual: CheckOffCollage,
   },
 ]
 
-const FEATURES = [
-  {
-    Icon: PawPrint,
-    title: 'Grouped by dog',
-    body: 'Every task lives under the dog it’s for, even with three overlapping stays, so nothing gets crossed with the wrong bowl.',
-  },
+// Features, with the Google Calendar pair folded in. `tag` marks the two
+// that run through Google, so it reads as one optional connection.
+const FEATURES: { Icon: typeof Bell; bg: string; title: string; body: string; tag?: string }[] = [
   {
     Icon: Bell,
+    bg: 'bg-coral',
     title: 'Reminders that find you',
-    body: 'A push notification for each task, timed to the schedule, so a med window doesn’t slip by while you’re heads-down at work. Add HeyPup to your home screen to get them.',
+    body: 'A push notification for each meal, med, and walk, right on time. Add HeyPup to your home screen to turn them on.',
   },
   {
-    Icon: CalendarDays,
-    title: 'Calendar sync, optional',
-    body: 'Bookings come in from Rover, care tasks go out to their own calendar. Connect it below, or skip it entirely.',
+    Icon: Toilet,
+    bg: 'bg-green-vivid',
+    title: 'Potty breaks, planned for you',
+    body: 'Out every few hours? HeyPup counts from the last time out, so a late walk moves the next potty break too.',
   },
   {
-    Icon: CheckCircle2,
-    title: 'One tap, one hand',
-    body: 'Built for checking things off standing in a kitchen with a leash in one hand, not sitting down to plan.',
+    Icon: Download,
+    bg: 'bg-cobalt',
+    title: 'Rover bookings come in on their own',
+    body: 'Synced Rover to Google Calendar? HeyPup spots each confirmed booking and offers to start the stay. No retyping.',
+    tag: 'Google Calendar sync',
+  },
+  {
+    Icon: Upload,
+    bg: 'bg-purple-task',
+    title: 'Tasks on your Google Calendar',
+    body: 'Want care tasks next to the rest of your day? HeyPup adds them to its own “HeyPup” calendar. Turn it off any time.',
+    tag: 'Google Calendar sync',
   },
 ]
 
@@ -1104,7 +1131,7 @@ function CombinedProblemSection() {
           <p className="font-dm text-[18px] text-white/90 leading-relaxed mt-6 max-w-[60ch] mx-auto">
             One wants breakfast at seven. Another needs a thyroid pill at noon,{' '}
             <em className="not-italic font-bold text-white">exactly</em> at noon. Multiply that by
-            three dogs, and the answers are buried in chat threads and a 14‑page PDF, or still in
+            three dogs, and the answers are buried in chat threads and a 10‑page PDF, or still in
             the owner's head.
           </p>
         </div>
@@ -1291,135 +1318,134 @@ function FaqItem({ q, a }: { q: string; a: string }) {
 // app's look but trimmed to the one idea each step is about. Both are fluid
 // width so FitVisual only has to scale them for height.
 
-const DOG_NOTES = [
-  {
-    name: 'Merline',
-    breed: 'Golden Retriever',
-    photo: '/how-it-works/step1-merline.png',
-    note: 'Allergic to chicken',
-    Icon: ShieldAlert,
-    bg: 'bg-coral',
-  },
-  {
-    name: 'George',
-    breed: 'West Highland Terrier',
-    photo: '/how-it-works/step1-george.png',
-    note: 'Not friendly with big dogs',
-    Icon: AlertTriangle,
-    bg: 'bg-text-primary',
-  },
-  {
-    name: 'Nino',
-    breed: 'Pomeranian Mix',
-    photo: '/how-it-works/step1-nino-2.png',
-    note: 'Thyroid pill at noon',
-    Icon: Pill,
-    bg: 'bg-purple-task',
-  },
-]
-const DOG_NOTES_STAGGER_MS = 350
+const STEP1_VARIANTS = { scraps: ScrapsToProfile, build: ProfileFillsIn, tags: CareTags } as const
 
-/** Step 1: three dogs, each with the one note you can't forget. */
+/** Step 1. Exploring directions: ?step1=scraps | build | tags.
+ *  Defaults to scraps. */
 function AddDogProfileCard() {
   const [ref, inView] = useInView<HTMLDivElement>()
+  const pick = new URLSearchParams(window.location.search).get('step1') ?? 'scraps'
+  const Variant = STEP1_VARIANTS[pick as keyof typeof STEP1_VARIANTS] ?? ScrapsToProfile
   return (
-    <div ref={ref} className="flex flex-col gap-4">
-      {DOG_NOTES.map(({ name, breed, photo, note, Icon, bg }, i) => (
-        <div
-          key={name}
-          className={`pop-in-target ${inView ? 'pop-in' : ''} ${i === 1 ? 'pl-8' : 'pr-8'}`}
-          style={{ animationDelay: `${i * DOG_NOTES_STAGGER_MS}ms` }}
-        >
-          {/* Concentric corners: 26 = photo 12 + padding 14. */}
-          <div className="bg-white border border-border-light rounded-[26px] p-3.5 flex gap-4 items-center">
-            <img src={photo} alt="" className="size-16 rounded-[12px] object-cover shrink-0" />
-            <div className="min-w-0">
-              <p className="font-outfit font-semibold text-[18px] text-text-primary leading-tight">{name}</p>
-              <p className="font-dm text-[12px] leading-tight text-text-secondary">{breed}</p>
-              <div className="inline-flex items-center gap-1.5 mt-2">
-                <span className={`size-5 rounded-full flex items-center justify-center shrink-0 ${bg}`}>
-                  <Icon size={12} className="text-white" />
-                </span>
-                <span className="font-dm font-bold text-[14px] text-text-primary leading-tight">{note}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      ))}
+    <div ref={ref} className="flex flex-col justify-center" style={{ height: STEP_VISUAL_H }}>
+      <Variant play={inView} />
     </div>
   )
 }
 
 const PAIR = {
-  merline: '/how-it-works/step1-merline.png',
-  george: '/how-it-works/step1-george.png',
+  artemis: ARTEMIS.photo,
+  george: GEORGE.photo,
 }
 const PAIR_TASKS: {
   time: string
   title: string
-  type: 'meal' | 'medication' | 'walk'
-  only?: 'Merline'
+  type: 'meal' | 'medication' | 'walk' | 'potty'
+  only?: 'Artemis'
 }[] = [
+  { time: '6:30 AM', title: 'Potty break', type: 'potty' },
   { time: '7:00 AM', title: 'Breakfast', type: 'meal' },
-  { time: '12:00 PM', title: 'Thyroid pill', type: 'medication', only: 'Merline' },
+  { time: '7:00 AM', title: 'Thyroid pill', type: 'medication', only: 'Artemis' },
+  { time: '12:00 PM', title: 'Long walk', type: 'walk' },
   { time: '5:00 PM', title: 'Walk', type: 'walk' },
   { time: '6:00 PM', title: 'Dinner', type: 'meal' },
+  { time: '9:00 PM', title: 'Potty break', type: 'potty' },
 ]
-const PAIR_ROW_STAGGER_MS = 220
+const PAIR_ROW_STAGGER_MS = 180
+// The card is STEP_VISUAL_H tall and the list fills what the header leaves,
+// clipped; once the first rows have popped in, it scrolls down through the
+// rest of the day.
+const PAIR_SCROLL_DELAY_MS = 1200
+const PAIR_SCROLL_MS = 3200
 
-/** Step 3: one stay, two dogs. Shared tasks carry both faces; the pill
- *  is Merline's alone. */
+/** Step 3: one day of the stay, two dogs. Shared tasks carry both faces;
+ *  the pill is Artemis's alone. The card keeps a fixed height and the day
+ *  scrolls past inside it, morning to night. */
 function TasksByDogCard() {
   const [ref, inView] = useInView<HTMLDivElement>()
+  const listRef = useRef<HTMLDivElement>(null)
+  const [shift, setShift] = useState(0)
+
+  useEffect(() => {
+    if (!inView) return
+    const list = listRef.current
+    const viewport = list?.parentElement
+    if (!list || !viewport) return
+    const max = Math.max(list.scrollHeight - viewport.clientHeight, 0)
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const t = setTimeout(() => setShift(max), PAIR_SCROLL_DELAY_MS)
+    return () => clearTimeout(t)
+  }, [inView])
+
   return (
-    <div ref={ref} className="rounded-[20px] bg-white border border-border-faint p-5">
+    <div
+      ref={ref}
+      className="rounded-[20px] bg-white border border-border-faint p-5 flex flex-col"
+      style={{ height: STEP_VISUAL_H }}
+    >
       <div className="flex items-center gap-3">
         <div className="flex -space-x-3">
-          <img src={PAIR.merline} alt="" className="size-10 rounded-full object-cover border-2 border-white" />
-          <img src={PAIR.george} alt="" className="size-10 rounded-full object-cover border-2 border-white" />
+          <img src={PAIR.george} alt="" className="size-12 rounded-full object-cover border-2 border-white" />
+          <img src={PAIR.artemis} alt="" className="size-12 rounded-full object-cover border-2 border-white" />
         </div>
         <div>
-          <p className="font-outfit font-bold text-[18px] text-text-primary leading-tight">Merline & George</p>
-          <p className="font-dm text-[12px] text-text-secondary">Aug 20 – 25</p>
+          <p className="font-outfit font-bold text-[22px] text-text-primary leading-tight">George & Artemis</p>
+          <p className="font-dm font-bold text-[14px] text-coral">Day 1 of 5 · Thu, Aug 20</p>
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 mt-5">
-        {PAIR_TASKS.map((t, i) => {
-          const { icon: Icon, bg } = TASK_TYPE_STYLE[t.type]
-          return (
-            <div
-              key={t.title}
-              className={`pop-in-target ${inView ? 'pop-in' : ''}`}
-              style={{ animationDelay: `${i * PAIR_ROW_STAGGER_MS}ms` }}
-            >
+      <div className="relative overflow-hidden mt-4 flex-1 min-h-0">
+        <div
+          ref={listRef}
+          className="flex flex-col gap-3 pb-6"
+          style={{
+            transform: `translateY(-${shift}px)`,
+            transition: `transform ${PAIR_SCROLL_MS}ms cubic-bezier(0.45, 0, 0.25, 1)`,
+          }}
+        >
+          {PAIR_TASKS.map((t, i) => {
+            const { icon: Icon, bg } = TASK_TYPE_STYLE[t.type]
+            return (
               <div
-                className={`flex items-center gap-3 rounded-[14px] px-3 py-3 ${
-                  t.only ? 'bg-[#f3e8ff]' : 'bg-[#f7f7f5]'
-                }`}
+                key={`${t.time}-${t.title}`}
+                className={`pop-in-target ${inView ? 'pop-in' : ''}`}
+                style={{ animationDelay: `${Math.min(i, 4) * PAIR_ROW_STAGGER_MS}ms` }}
               >
-                <span className={`size-8 rounded-full flex items-center justify-center shrink-0 ${bg}`}>
-                  <Icon size={16} className="text-white" />
-                </span>
-                <div className="flex-1 min-w-0">
-                  <p className="font-dm font-bold text-[16px] text-text-primary leading-tight">{t.title}</p>
-                  <p className="font-dm text-[12px] text-text-secondary mt-0.5">
-                    {t.time}
-                    {t.only && <span className="font-bold text-purple-task"> · {t.only} only</span>}
-                  </p>
-                </div>
-                {t.only ? (
-                  <img src={PAIR.merline} alt="" className="size-8 rounded-full object-cover shrink-0" />
-                ) : (
-                  <div className="flex -space-x-2 shrink-0">
-                    <img src={PAIR.merline} alt="" className="size-8 rounded-full object-cover border-2 border-[#f7f7f5]" />
-                    <img src={PAIR.george} alt="" className="size-8 rounded-full object-cover border-2 border-[#f7f7f5]" />
+                <div
+                  className={`flex items-center gap-3 rounded-[16px] px-4 py-4 ${
+                    t.only ? 'bg-[#f3e8ff]' : 'bg-[#f7f7f5]'
+                  }`}
+                >
+                  <span className={`size-10 rounded-full flex items-center justify-center shrink-0 ${bg}`}>
+                    <Icon size={20} className="text-white" />
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-dm font-bold text-[18px] text-text-primary leading-tight">{t.title}</p>
+                    <p className="font-dm text-[14px] text-text-secondary mt-0.5">
+                      {t.time}
+                      {t.only && <span className="font-bold text-purple-task"> · {t.only} only</span>}
+                    </p>
                   </div>
-                )}
+                  {t.only ? (
+                    <img src={PAIR.artemis} alt="" className="size-10 rounded-full object-cover shrink-0" />
+                  ) : (
+                    <div className="flex -space-x-3 shrink-0">
+                      <img src={PAIR.george} alt="" className="size-10 rounded-full object-cover border-2 border-[#f7f7f5]" />
+                      <img src={PAIR.artemis} alt="" className="size-10 rounded-full object-cover border-2 border-[#f7f7f5]" />
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          )
-        })}
+            )
+          })}
+        </div>
+        {/* Soft edges, so the clipped rows read as "more above / below". */}
+        <div
+          className={`pointer-events-none absolute inset-x-0 top-0 h-4 bg-gradient-to-b from-white to-transparent transition-opacity duration-500 ${
+            shift ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white to-transparent" />
       </div>
     </div>
   )
@@ -1429,10 +1455,14 @@ function TasksByDogCard() {
  *  card-sized visuals above; the rest reuse the original collages. */
 const H_STEPS = ALT_STEPS.map((s, i) =>
   i === 0
-    ? { ...s, Visual: AddDogProfileCard, fluid: true }
+    ? { ...s, Visual: AddDogProfileCard, fluid: false }
     : i === 2
-      ? { ...s, Visual: TasksByDogCard, fluid: true }
-      : { ...s, fluid: false },
+      ? { ...s, Visual: TasksByDogCard, fluid: false }
+      : i === 3
+        ? { ...s, Visual: NotificationLockScreen, fluid: false }
+        : i === 4
+          ? { ...s, Visual: CheckOffCompact, fluid: false }
+          : { ...s, fluid: false },
 )
 
 // ── How it works, horizontal cards (Figma 475:1929) ───────────────────────
@@ -1512,7 +1542,7 @@ function StepCard({ i, active }: { i: number; active: boolean }) {
           ? 'bg-cobalt border-2 border-cobalt lg:-translate-y-3 lg:scale-[1.03]'
           : 'bg-white border-2 border-border-faint'
       }`}
-      style={{ width: `min(${H_CARD_WIDTH}px, 84vw)`, height: 'var(--hcard-h)' }}
+      style={{ width: `min(${H_CARD_WIDTH}px, 84vw)` }}
       aria-current={active ? 'step' : undefined}
     >
       <div className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
@@ -1526,7 +1556,8 @@ function StepCard({ i, active }: { i: number; active: boolean }) {
           </p>
         </div>
         <p
-          className={`font-dm text-[16px] leading-relaxed mt-3 transition-colors duration-500 ${
+          // Room for three lines on every card, so the visual boxes line up.
+          className={`font-dm text-[16px] leading-relaxed mt-3 min-h-[4.875em] transition-colors duration-500 ${
             active ? 'text-white/90' : 'text-text-secondary'
           }`}
           style={{ textWrap: 'pretty' }}
@@ -1534,10 +1565,13 @@ function StepCard({ i, active }: { i: number; active: boolean }) {
           {step.body}
         </p>
       </div>
+      {/* Same shape on every card: just tall enough for the 400×374 visual
+          at the width-fit scale, plus FitVisual's 24px breathing room. */}
       <div
-        className={`flex-1 min-h-0 flex flex-col mx-3 mb-3 rounded-[20px] transition-colors duration-500 ${
+        className={`flex flex-col min-h-0 mx-3 mb-3 rounded-[20px] transition-colors duration-500 ${
           active ? 'bg-white' : 'bg-card'
         }`}
+        style={{ aspectRatio: '392 / 370' }}
       >
         <StepActiveContext.Provider value={played}>
           <FitVisual key={playKey} fluid={step.fluid}>
@@ -1608,10 +1642,15 @@ function HowItWorksCards() {
   }, [pinned])
 
   return (
-    <section id="how-it-works" className="relative border-t border-border-faint">
+    <section
+      id="how-it-works"
+      // --page-pad: the page's side space, growing with the screen; the
+      // heading and the card track both use it, so they line up.
+      className="relative border-t border-border-faint [--page-pad:24px] md:[--page-pad:40px] lg:[--page-pad:48px] xl:[--page-pad:64px]"
+    >
       {/* The heading scrolls past normally; only the cards pin, so they get
           the whole screen height to themselves. */}
-      <div className={`mx-auto w-full max-w-[1180px] px-6 ${pinned ? 'pt-24 pb-4' : 'pt-20'}`}>
+      <div className={`mx-auto w-full max-w-[1180px] px-[var(--page-pad)] ${pinned ? 'pt-24 pb-4' : 'pt-20'}`}>
         <p className="font-dm font-bold text-[12px] uppercase tracking-wide text-coral">How it works</p>
         <h2 className="max-w-[640px] font-outfit font-bold text-cobalt text-[clamp(2rem,3.6vw,2.75rem)] leading-tight tracking-[-0.02em] mt-2">
           Set it up once. Then just check things off.
@@ -1623,7 +1662,6 @@ function HowItWorksCards() {
         style={{
           // Pinned: one extra screen of scroll per ~card, so each step gets a beat.
           height: pinned ? `${100 + (H_STEPS_TOTAL - 1) * 45}vh` : undefined,
-          ['--hcard-h' as string]: pinned ? 'min(760px, calc(100svh - 144px))' : '600px',
         }}
       >
         <div className={pinned ? 'sticky top-0 h-[100svh] pt-16 flex flex-col justify-center overflow-hidden' : 'pb-20'}>
@@ -1641,8 +1679,8 @@ function HowItWorksCards() {
               style={{
                 gap: H_CARD_GAP,
                 // Lines the first card up with the heading's left edge.
-                paddingLeft: 'max(24px, calc((100vw - 1180px) / 2 + 24px))',
-                paddingRight: 'max(24px, calc((100vw - 1180px) / 2 + 24px))',
+                paddingLeft: 'max(var(--page-pad), calc((100vw - 1180px) / 2 + var(--page-pad)))',
+                paddingRight: 'max(var(--page-pad), calc((100vw - 1180px) / 2 + var(--page-pad)))',
               }}
             >
               {ALT_STEPS.map((step, i) => (
@@ -1858,114 +1896,64 @@ export default function AboutPage({
       )}
 
       {/* ── Features ───────────────────────────────────────────────────────
-          Calendar sync used to get its own section as if it were the whole
-          pitch; it's one of four things worth knowing, so it's a grid entry
-          here — the detailed disclosure a sitter (and a Google OAuth
-          reviewer) actually needs still gets its own sub-section below,
-          just not the entire spotlight. */}
-      <section className="border-t border-border-faint">
-        <div className="mx-auto max-w-[1100px] px-6 py-20">
+          One section: what HeyPup does for you, Google Calendar included as
+          two of the four (bookings in, tasks out). The concrete Google
+          disclosure a sitter (and a Google OAuth reviewer) needs sits right
+          under the grid as #calendar-sync, which the hero links to. */}
+      <section className="border-t border-border-faint [--page-pad:24px] md:[--page-pad:40px] lg:[--page-pad:48px] xl:[--page-pad:64px]">
+        <div className="mx-auto max-w-[1180px] px-[var(--page-pad)] py-20">
           <div className="max-w-[640px]">
-            <p className="font-dm font-bold text-[12px] uppercase tracking-wide text-coral">
-              Features
-            </p>
+            <p className="font-dm font-bold text-[12px] uppercase tracking-wide text-coral">Features</p>
             <h2 className="font-outfit font-bold text-cobalt text-[clamp(2.25rem,5.5vw,3.5rem)] leading-tight tracking-[-0.02em] mt-2">
               Everything a sitter actually needs, nothing they don't.
             </h2>
           </div>
 
-          <div className="grid gap-x-8 gap-y-12 sm:grid-cols-2 mt-14">
-            {FEATURES.map(({ Icon, title, body }) => (
+          <div className="grid gap-x-12 gap-y-12 sm:grid-cols-2 mt-14">
+            {FEATURES.map(({ Icon, bg, title, body, tag }) => (
               <div key={title}>
-                <span className="size-11 rounded-full bg-card flex items-center justify-center">
-                  <Icon size={20} className="text-cobalt" />
-                </span>
-                <p className="font-outfit font-bold text-[20px] text-text-primary mt-4">{title}</p>
-                <p className="font-dm text-[16px] text-text-secondary leading-relaxed mt-2 max-w-[40ch]">
-                  {body}
-                </p>
+                <div className="flex items-center gap-3">
+                  <span className={`size-12 rounded-full flex items-center justify-center shrink-0 ${bg}`}>
+                    <Icon size={20} className="text-white" />
+                  </span>
+                  {tag && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-border-light px-3 py-1 font-dm font-bold text-[12px] text-text-secondary">
+                      <CalendarDays size={12} className="text-cobalt" />
+                      {tag}
+                    </span>
+                  )}
+                </div>
+                <p className="font-outfit font-bold text-[22px] text-text-primary leading-tight mt-4">{title}</p>
+                <p className="font-dm text-[16px] text-text-secondary leading-relaxed mt-2 max-w-[44ch]">{body}</p>
               </div>
             ))}
           </div>
-        </div>
 
-        {/* ── Calendar sync detail ───────────────────────────────────────
-            Deliberately concrete about what Google access is used for: this
-            is the sub-section a Google OAuth reviewer reads, and the one a
-            sitter reads before granting calendar permission — the hero's
-            "How calendar sync works" link jumps straight here. */}
-        <div id="calendar-sync" className="bg-cobalt-soft border-t border-border-faint pt-20 pb-20 scroll-mt-16">
-          <div className="mx-auto max-w-[1100px] px-6">
-            <div className="grid gap-12 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
-              {/* Centered against the taller list beside it — top-aligning left
-                  a dead quarter-screen under this column on desktop. */}
-              <div className="lg:self-center">
-                <div className="inline-flex items-center gap-2 rounded-full bg-white border border-border-light px-3 py-1.5">
-                  <CalendarDays size={16} className="text-cobalt" />
-                  <span className="font-dm font-bold text-[14px] text-text-primary">
-                    Google Calendar
-                  </span>
-                </div>
-                <h2 className="font-outfit font-bold text-cobalt text-[clamp(2.25rem,5.5vw,3.5rem)] leading-tight tracking-[-0.02em] mt-5">
-                  Your bookings come in. Your tasks go out.
-                </h2>
-                <p className="font-dm text-[16px] text-text-secondary leading-relaxed mt-4 max-w-[46ch]">
-                  Connecting Google Calendar is optional, and HeyPup asks for exactly what these two
-                  jobs need, nothing broader.
-                </p>
-              </div>
-
-              {/* One panel, hairline-separated rows — three separate cards read
-                  as a template grid and said nothing the rules don't. */}
-              <dl className="bg-white rounded-[18px] border border-border-faint divide-y divide-border-faint overflow-hidden">
-                <div className="p-6 sm:p-7">
-                  <dt className="flex items-center gap-2.5">
-                    <Download size={18} className="text-green-vivid shrink-0" />
-                    <span className="font-outfit font-bold text-[18px] text-text-primary">
-                      Reading your bookings
-                    </span>
-                  </dt>
-                  <dd className="font-dm text-[16px] text-text-secondary leading-relaxed mt-2.5">
-                    If you use Rover's calendar sync, HeyPup finds that calendar automatically and
-                    reads only its confirmed bookings, so a stay you accepted on Rover shows up here
-                    without retyping it. No other calendar is read.
-                  </dd>
-                </div>
-
-                <div className="p-6 sm:p-7">
-                  <dt className="flex items-center gap-2.5">
-                    <Upload size={18} className="text-cobalt shrink-0" />
-                    <span className="font-outfit font-bold text-[18px] text-text-primary">
-                      Writing your care tasks
-                    </span>
-                  </dt>
-                  <dd className="font-dm text-[16px] text-text-secondary leading-relaxed mt-2.5">
-                    Meals, meds, and walks are written as timed events to a separate calendar called
-                    “HeyPup” that the app creates for you. Your personal calendar is never written
-                    to, and you can turn pushing off while staying connected.
-                  </dd>
-                </div>
-
-                <div className="p-6 sm:p-7">
-                  <dt className="flex items-center gap-2.5">
-                    <ShieldCheck size={18} className="text-coral shrink-0" />
-                    <span className="font-outfit font-bold text-[18px] text-text-primary">
-                      Ending it is one tap
-                    </span>
-                  </dt>
-                  <dd className="font-dm text-[16px] text-text-secondary leading-relaxed mt-2.5">
-                    Disconnect in Settings and HeyPup deletes the access it was given. You can also
-                    revoke it from your Google Account at any time.{' '}
-                    <Link
-                      to="/privacy"
-                      className="font-bold text-text-primary underline underline-offset-2 hover:text-coral transition-colors"
-                    >
-                      Read the privacy policy
-                    </Link>
-                    .
-                  </dd>
-                </div>
-              </dl>
+          {/* What Google access is, exactly: optional, read one calendar,
+              write one calendar, removable. */}
+          <div
+            id="calendar-sync"
+            className="scroll-mt-24 mt-16 rounded-[22px] bg-cobalt-soft p-6 sm:p-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6"
+          >
+            <span className="size-12 rounded-full bg-white flex items-center justify-center shrink-0">
+              <ShieldCheck size={20} className="text-cobalt" />
+            </span>
+            <div>
+              <p className="font-outfit font-bold text-[20px] text-text-primary leading-tight">
+                Google Calendar is optional, and HeyPup asks for as little as it can
+              </p>
+              <p className="font-dm text-[16px] text-text-secondary leading-relaxed mt-2 max-w-[72ch]">
+                It reads only the calendar Rover syncs to, and only its confirmed bookings. It writes only
+                to its own “HeyPup” calendar, never your personal one. Disconnect in Settings and the
+                access is deleted, or revoke it from your Google Account any time.{' '}
+                <Link
+                  to="/privacy"
+                  className="font-bold text-text-primary underline underline-offset-2 hover:text-coral transition-colors"
+                >
+                  Read the privacy policy
+                </Link>
+                .
+              </p>
             </div>
           </div>
         </div>

@@ -59,7 +59,7 @@ export default function PublicPageShell({ children }: Props) {
           headerHidden ? '-translate-y-full' : 'translate-y-0'
         }`}
       >
-        <div className="mx-auto max-w-[1100px] px-6 h-16 flex items-center justify-between gap-4">
+        <div className="mx-auto max-w-[1180px] [--page-pad:24px] md:[--page-pad:40px] lg:[--page-pad:48px] xl:[--page-pad:64px] px-[var(--page-pad)] h-16 flex items-center justify-between gap-4">
           <Link
             to="/"
             aria-label="HeyPup home"
@@ -86,28 +86,28 @@ export default function PublicPageShell({ children }: Props) {
 
       <main className="flex-1">{children}</main>
 
-      <footer className="bg-text-primary text-white">
-        <div className="mx-auto max-w-[1100px] px-6 py-12 flex flex-col gap-8 sm:flex-row sm:items-end sm:justify-between">
+      <footer className="bg-card text-text-primary">
+        <div className="mx-auto max-w-[1180px] [--page-pad:24px] md:[--page-pad:40px] lg:[--page-pad:48px] xl:[--page-pad:64px] px-[var(--page-pad)] py-12 flex flex-col gap-8 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <LogoLockup size={44} tone="dark" />
-            <p className="font-dm text-[14px] text-[#a1a1a1] mt-2 max-w-[38ch] leading-relaxed">
+            <LogoLockup size={44} />
+            <p className="font-dm text-[14px] text-text-secondary mt-2 max-w-[38ch] leading-relaxed">
               A task-tracking companion for dog sitters and boarders.
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:items-end">
             <Link
               to="/privacy"
-              className="font-dm font-bold text-[14px] text-white hover:text-coral transition-colors rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral"
+              className="font-dm font-bold text-[14px] text-text-primary hover:text-coral transition-colors rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral"
             >
               Privacy Policy
             </Link>
             <a
               href={`mailto:${CONTACT_EMAIL}`}
-              className="font-dm text-[14px] text-[#a1a1a1] hover:text-white transition-colors rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral"
+              className="font-dm text-[14px] text-text-secondary hover:text-text-primary transition-colors rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral"
             >
               {CONTACT_EMAIL}
             </a>
-            <p className="font-dm text-[14px] text-[#a1a1a1] mt-2">
+            <p className="font-dm text-[14px] text-text-secondary mt-2">
               © {new Date().getFullYear()} HeyPup
             </p>
           </div>
