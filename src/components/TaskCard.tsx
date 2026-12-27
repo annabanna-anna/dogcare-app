@@ -94,6 +94,10 @@ export default function TaskCard({ task, onDone, onUndo, showDogName = true, onl
   // pushes the row wider than the screen.
   const restPeek = dense ? 22 : 16
   const restOffset = isDone ? restPeek : -restPeek
+  // The colored strip's outer edge sits 16px from the screen edge on either
+  // side. A pending row reaches 8px further left, behind the time, so the
+  // time button's pressed background isn't clipped; the strip skips those 8px.
+  const rowInset = dense ? '' : isDone ? 'px-2 -mx-2' : 'pl-4 -ml-4 pr-2 -mr-2'
 
   // Swipe only — no tap fallback. Anything short of the threshold is just
   // an aborted drag and snaps back without triggering anything.
@@ -160,7 +164,7 @@ export default function TaskCard({ task, onDone, onUndo, showDogName = true, onl
   // percentage for the endpoint — rather than tracking raw drag pixels —
   // is what makes it land exactly centered regardless of the row's actual
   // rendered width.
-  const badgeRestInset = dense ? 12 : 18
+  const badgeRestInset = 12
   const badgeLeftPercent = isDone
     ? 0 + swipeProgress * 50
     : 100 - swipeProgress * 50
@@ -176,13 +180,13 @@ export default function TaskCard({ task, onDone, onUndo, showDogName = true, onl
       onPointerUp={commitSwipe}
       onPointerCancel={handlePointerCancel}
       style={{ touchAction: 'pan-y' }}
-      className={`relative isolate overflow-hidden select-none pb-5 ${dense ? '' : 'px-4 -mx-4'}`}
+      className={`relative isolate overflow-hidden select-none pb-5 ${rowInset}`}
     >
       {/* Reveal layer behind the row: pale at rest, ramping to a solid
           darker fill as the swipe approaches the commit threshold — green
           "Done" swiping left, grey "Undo" swiping right on a done task.
           The badge itself grows along with it for the same reason. */}
-        <div aria-hidden="true" className="absolute inset-x-0 top-0 bottom-5 rounded-[10px] overflow-hidden">
+        <div aria-hidden="true" className={`absolute right-0 top-0 bottom-5 rounded-[10px] overflow-hidden ${dense || isDone ? 'left-0' : 'left-2'}`}>
           <div className={`absolute inset-0 ${isDone ? 'bg-[#f3f4f6]' : 'bg-[#dcfce7]'}`} />
           <div
             className={`absolute inset-0 ${isDone ? 'bg-[#4b5563]' : 'bg-[#166534]'}`}

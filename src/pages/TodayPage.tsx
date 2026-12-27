@@ -1051,7 +1051,7 @@ export default function TodayPage() {
               {clock?.last && (
                 // Reaches past the page margin to line up with the task rows
                 // below: their times on the left, the done strip on the right.
-                <div className="-ml-2 -mr-4 mb-4 bg-card rounded-[12px] pl-3 pr-1 py-1 flex items-center gap-2">
+                <div className="-mx-2 mb-4 bg-card rounded-[12px] pl-3 pr-1 py-1 flex items-center gap-2">
                   <Clock size={16} className="text-green-vivid shrink-0" />
                   <p className="flex-1 min-w-0 font-dm font-medium text-[14px] text-text-primary leading-snug py-2">
                     Out every {clock.rule.everyHours} {clock.rule.everyHours === 1 ? 'hr' : 'hrs'} · last out{' '}
@@ -1071,7 +1071,7 @@ export default function TodayPage() {
               <div>
                 {items.map((item, i) =>
                   item.kind === 'ask' ? (
-                    <div key={`last-out-${item.clock.stay.id}`} className="-ml-2 -mr-4">
+                    <div key={`last-out-${item.clock.stay.id}`} className="-mx-2">
                       <LastOutPrompt
                         dogName={item.clock.dogName}
                         onJustNow={() => void saveLastOut(item.clock.stay, new Date())}
