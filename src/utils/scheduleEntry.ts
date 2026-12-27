@@ -18,7 +18,11 @@ export function normalizeScheduleEntry(e: CareScheduleEntry): CareScheduleEntry 
  *  going-out rule (dayPartWalks) and ignores set-time walks unless the rule
  *  uses them; here each walk that counts is an entry, rough ones with a dayPart. */
 export function scheduleWithWalks(careSchedule: CareScheduleEntry[], rule: OutingRule | null): CareScheduleEntry[] {
-  const schedule = careSchedule.map(normalizeScheduleEntry)
+  // A rough walk's time always follows its window, even if saved when the
+  // window started at another hour.
+  const schedule = careSchedule
+    .map(normalizeScheduleEntry)
+    .map((e) => (e.dayPart ? { ...e, time: dayPartInfo(e.dayPart).start } : e))
   if (!rule || rule.longWalks === 'set-times') return schedule
   const others = schedule.filter((e) => e.taskType !== 'walk')
   if (rule.longWalks === 'unsure') return others

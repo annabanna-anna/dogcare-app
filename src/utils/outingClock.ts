@@ -12,13 +12,16 @@ export const DEFAULT_OUTING_RULE: OutingRule = {
   dayPartWalks: [],
 }
 
-/** The windows a "time of day" long walk can fall in. They don't overlap, so
- *  any logged walk lands in exactly one. */
-export const DAY_PARTS: { key: DayPart; label: string; start: string; end: string; range: string }[] = [
-  { key: 'morning', label: 'Morning', start: '06:00', end: '10:00', range: '6–10 AM' },
-  { key: 'midday', label: 'Midday', start: '11:00', end: '14:00', range: '11 AM–2 PM' },
-  { key: 'afternoon', label: 'Afternoon', start: '14:00', end: '17:00', range: '2–5 PM' },
-  { key: 'evening', label: 'Evening', start: '17:00', end: '21:00', range: '5–9 PM' },
+/** The windows a "time of day" long walk can fall in: six back-to-back
+ *  3-hour blocks, so any walk between 5 AM and 11 PM lands in exactly one.
+ *  `short` is for tight spots, like the time column on Today. */
+export const DAY_PARTS: { key: DayPart; label: string; short: string; start: string; end: string; range: string }[] = [
+  { key: 'early-morning', label: 'Early morning', short: 'Early', start: '05:00', end: '08:00', range: '5–8 AM' },
+  { key: 'morning', label: 'Morning', short: 'Morning', start: '08:00', end: '11:00', range: '8–11 AM' },
+  { key: 'midday', label: 'Midday', short: 'Midday', start: '11:00', end: '14:00', range: '11 AM–2 PM' },
+  { key: 'afternoon', label: 'Afternoon', short: 'Afternoon', start: '14:00', end: '17:00', range: '2–5 PM' },
+  { key: 'evening', label: 'Evening', short: 'Evening', start: '17:00', end: '20:00', range: '5–8 PM' },
+  { key: 'night', label: 'Night', short: 'Night', start: '20:00', end: '23:00', range: '8–11 PM' },
 ]
 
 export function dayPartInfo(key: DayPart) {
@@ -27,7 +30,7 @@ export function dayPartInfo(key: DayPart) {
 
 /** The part of the day an exact time is in, or the last one before it. */
 export function dayPartAt(hhmm: string): DayPart {
-  return [...DAY_PARTS].reverse().find((d) => d.start <= hhmm)?.key ?? 'morning'
+  return [...DAY_PARTS].reverse().find((d) => d.start <= hhmm)?.key ?? 'early-morning'
 }
 
 /** A set walk this close to the start or end of the day stands in for the
@@ -130,7 +133,13 @@ export function planOutings({ lastOut, lastLabel, rule, pending, today, until }:
     .map((t) => {
       const info = dayPartInfo(t.dayPart!)
       const date = new Date(t.scheduledTime)
-      return { task: t, range: info.range, start: atTime(date, info.start), end: atTime(date, info.end) }
+      const start = atTime(date, info.start)
+      const end = atTime(date, info.end)
+      // A window that runs past bedtime (Night) closes before the bedtime
+      // break, or the walk would never get a slot.
+      const beforeBed = new Date(bedtime.getTime() - BOOKEND_MINUTES * 60_000)
+      const cut = beforeBed > start && beforeBed < end
+      return { task: t, range: info.range, start, end: cut ? beforeBed : end, cut }
     })
     .sort((a, b) => a.start.getTime() - b.start.getTime())
   const fixed = pending
@@ -169,7 +178,9 @@ export function planOutings({ lastOut, lastLabel, rule, pending, today, until }:
         reason:
           walk.at.getTime() === due.getTime()
             ? `${after} · inside ${walk.w.range}`
-            : `Before the ${walk.w.range} window ends`,
+            : walk.w.cut
+              ? 'Before bedtime'
+              : `Before the ${walk.w.range} window ends`,
       })
       t = walk.at
       label = `the ${walk.w.task.title.toLowerCase()}`

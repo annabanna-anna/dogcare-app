@@ -72,7 +72,7 @@ export default function TaskCard({ task, onDone, onUndo, showDogName = true, onl
   const displayTime = plan
     ? `~${formatTime(plan.at.toISOString())}`
     : dayPart
-    ? dayPart.label
+    ? dayPart.short
     : dense
       ? formatTime(task.scheduledTime).replace(':00 ', ' ')
       : formatTime(task.scheduledTime)

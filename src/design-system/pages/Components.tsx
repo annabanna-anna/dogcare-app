@@ -288,7 +288,7 @@ function RadioDoc() {
   const [pick, setPick] = useState('set-times')
   const opts = [
     ['set-times', 'At set times', 'e.g. 8 AM and 5 PM'],
-    ['time-of-day', 'Rough time of day', 'Morning, midday, afternoon or evening'],
+    ['time-of-day', 'Rough time of day', 'Morning, afternoon, evening…'],
     ['unsure', 'Not sure yet', 'Log walks on Today as they happen'],
   ]
   return (

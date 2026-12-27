@@ -12,7 +12,7 @@ const MAX_OUTING_HOURS = 12
 
 export const longWalkOptions: { value: LongWalkTiming; label: string; hint: string }[] = [
   { value: 'set-times', label: 'Set times', hint: 'Exact times from the owner, e.g. 7:00 AM' },
-  { value: 'time-of-day', label: 'Rough time of day', hint: 'Morning, midday, afternoon or evening' },
+  { value: 'time-of-day', label: 'Rough time of day', hint: 'Morning, afternoon, evening…' },
   { value: 'unsure', label: 'Not sure yet', hint: 'Log walks on Today as they happen' },
 ]
 
@@ -328,6 +328,8 @@ export function TypicalDay({ rule, walkTimes }: { rule: OutingRule; walkTimes: T
   const points = typicalDay(rule, walkTimes)
   // Short gaps make too many labels to fit; keep the walks and the ends.
   const crowded = points.length > 7
+  // Names like "Afternoon" only fit side by side on a short strip.
+  const named = points.length <= 5
   return (
     <div className="bg-white border border-border-light rounded-[16px] px-4 pt-4 pb-3">
       {/* Zero-width columns put each dot's center on the line's ends; the
@@ -348,8 +350,9 @@ export function TypicalDay({ rule, walkTimes }: { rule: OutingRule; walkTimes: T
               <span
                 className={`font-dm text-[12px] text-text-secondary whitespace-nowrap ${showLabel ? '' : 'invisible'}`}
               >
-                {/* A rough-time walk has no clock time yet — name its part of the day. */}
-                {p.label ?? shortClock(p.at)}
+                {/* A rough-time walk has no clock time yet — name its part of
+                    the day, or its rough start when names don't fit. */}
+                {p.label ? (named ? p.label : `~${shortClock(p.at)}`) : shortClock(p.at)}
               </span>
             </div>
           )

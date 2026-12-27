@@ -1,4 +1,4 @@
-import { normalizeScheduleEntry } from '../utils/scheduleEntry'
+import { scheduleWithWalks } from '../utils/scheduleEntry'
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
@@ -149,6 +149,7 @@ export default function DogProfilePage() {
   // Care notes are per dog; the owner, stay, and daily schedule are shared.
   const care = group.find((d) => d.key === activeDogKey) ?? group[0]
 
+  const schedule = scheduleWithWalks(dog.careSchedule, dog.outingRule).sort((a, b) => a.time.localeCompare(b.time))
   const scheduleCard = (
     <div className="bg-white border border-border-light rounded-[16px] p-4">
       <div className="flex items-start gap-2 mb-4">
@@ -176,7 +177,7 @@ export default function DogProfilePage() {
       </div>
       <div className="flex flex-col gap-3">
         {dog.outingRule && <GoingOutBlock rule={dog.outingRule} careSchedule={dog.careSchedule} />}
-        {dog.careSchedule.map(normalizeScheduleEntry).map((entry, i) => {
+        {schedule.map((entry, i) => {
           // With a going-out rule, walks are listed in the block above.
           if (dog.outingRule && entry.taskType === 'walk') return null
           const { icon: Icon, bg } = TASK_TYPE_STYLE[entry.taskType] ?? TASK_TYPE_STYLE.other

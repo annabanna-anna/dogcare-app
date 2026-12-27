@@ -111,8 +111,8 @@ alter table dogs add column if not exists additional_dogs jsonb not null default
 -- "Going out" rule — {everyHours, bedtime, askWhenItHappened, longWalks,
 -- dayPartWalks}. Null = the dog only has set-time tasks.
 alter table dogs add column if not exists outing_rule jsonb;
--- A long walk planned for a part of the day ('morning', 'midday',
--- 'afternoon', 'evening') rather than a set time; scheduled_time is the
+-- A long walk planned for a part of the day ('early-morning', 'morning',
+-- 'midday', 'afternoon', 'evening', 'night') rather than a set time; scheduled_time is the
 -- window's start. Null = an ordinary set-time task.
 alter table tasks add column if not exists day_part text;
 -- A walk/potty break logged on the spot from Today rather than generated

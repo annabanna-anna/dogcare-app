@@ -14,7 +14,7 @@ export interface CareScheduleEntry {
 }
 
 /** Rough parts of the day a long walk can be planned for instead of a set time. */
-export type DayPart = 'morning' | 'midday' | 'afternoon' | 'evening'
+export type DayPart = 'early-morning' | 'morning' | 'midday' | 'afternoon' | 'evening' | 'night'
 
 export interface DayPartWalk {
   dayPart: DayPart

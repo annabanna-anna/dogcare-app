@@ -24,6 +24,7 @@ import { DOG_BREEDS } from '../data/dogBreeds'
 import {
   PRIMARY_DOG_KEY,
   type CareScheduleEntry,
+  type DayPart,
   type DogCareNotes,
   type DogGroupMember,
   type DogSize,
@@ -32,7 +33,7 @@ import {
   type YesNoUnsure,
 } from '../types'
 import { dogDisplayName, pickCareNotes } from '../utils/dogDisplay'
-import { DAY_PARTS, DEFAULT_OUTING_RULE, dayPartAt } from '../utils/outingClock'
+import { DEFAULT_OUTING_RULE, dayPartAt, dayPartInfo } from '../utils/outingClock'
 import { formatTime } from '../utils/dateUtils'
 
 const MAX_DOGS_IN_GROUP = 3
@@ -936,11 +937,13 @@ export default function AddEditDogPage() {
   function patchOutingRule(patch: Partial<OutingRule>) {
     setForm((prev) => (prev.outingRule ? { ...prev, outingRule: { ...prev.outingRule, ...patch } } : prev))
   }
-  /** Adds a walk at the first part of the day that doesn't have one yet. */
+  /** Adds a walk at the first part of the day that doesn't have one yet,
+   *  counting from Morning; Early morning and Night come last. */
   function addWalk() {
     setSchedule((prev) => {
       const taken = new Set(prev.filter((e) => e.taskType === 'walk').map((e) => e.dayPart ?? dayPartAt(e.time)))
-      const part = DAY_PARTS.find((d) => !taken.has(d.key)) ?? DAY_PARTS[0]
+      const order: DayPart[] = ['morning', 'midday', 'afternoon', 'evening', 'early-morning', 'night']
+      const part = dayPartInfo(order.find((key) => !taken.has(key)) ?? 'morning')
       return [...prev, { time: part.start, dayPart: part.key, taskType: 'walk', note: '' }]
     })
   }

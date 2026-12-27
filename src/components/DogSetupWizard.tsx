@@ -500,7 +500,7 @@ function plannedWalkTimes(rule: OutingRule, schedule: CareScheduleEntry[]): Typi
   if (rule.longWalks === 'time-of-day')
     return rule.dayPartWalks.map((w) => {
       const part = DAY_PARTS.find((d) => d.key === w.dayPart)!
-      return { time: part.start, label: part.label }
+      return { time: part.start, label: part.short }
     })
   return []
 }

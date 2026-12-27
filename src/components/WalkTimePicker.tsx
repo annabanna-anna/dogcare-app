@@ -86,7 +86,7 @@ function WalkTimeSheet({
   )
 }
 
-/** A walk's time field: "Morning · 6–10 AM" or "4:30 PM". Opens a sheet to pick either kind. */
+/** A walk's time field: "Morning · 8–11 AM" or "4:30 PM". Opens a sheet to pick either kind. */
 export default function WalkTimeButton({ value, onChange }: { value: WalkTime; onChange: (v: WalkTime) => void }) {
   const [open, setOpen] = useState(false)
   const part = value.dayPart ? dayPartInfo(value.dayPart) : null
